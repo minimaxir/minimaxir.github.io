@@ -14,6 +14,15 @@
   font-weight: 500;
 }
 
+/* The site's selection is ink on orange, the same as this block, so a selection here would not
+   show (Safari blends an opaque selection color and still shows it; Chrome paints it as given).
+   It is reversed here, as the links are under the pointer. */
+.post-cta__body::selection,
+.post-cta__body ::selection {
+  background: var(--wc-ink);
+  color: var(--wc-orange);
+}
+
 .post-cta__body > :first-child { margin-top: 0; }
 .post-cta__body > :last-child { margin-bottom: 0; }
 .post-cta__body :is(h2, h3, h4, h5, h6) { color: var(--wc-ink); font-size: 1.2em; }

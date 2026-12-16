@@ -32,6 +32,23 @@
   cursor: pointer;
 }
 
+/* With a mouse the room around a label is outside the tab, as for the site's other controls
+   (custom.css, "Mouse pointers"), so a tab turns orange only where it is drawn: its content box,
+   24px. Focused from the keyboard it takes the room back, so the focus ring is where it was. */
+@media (hover: hover) and (pointer: fine) {
+  .shortcode-tabs > .shortcode-tabs__list > .shortcode-tabs__button {
+    min-height: 24px;
+    padding-block: 0;
+    margin-block: 10px;
+  }
+
+  .shortcode-tabs > .shortcode-tabs__list > .shortcode-tabs__button:focus-visible {
+    min-height: 44px;
+    padding-block: 10px;
+    margin-block: 0;
+  }
+}
+
 .shortcode-tabs > .shortcode-tabs__list > .shortcode-tabs__button:focus-visible {
   outline: 3px solid var(--primary);
   outline-offset: -4px;

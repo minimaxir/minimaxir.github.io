@@ -12,10 +12,31 @@
    pieces' measured places, and sets --r.
 
    Where scroll-driven animations are not supported, or motion is turned down, --read stays at 1:
-   the margin shows the finished painting and the row along the top edge is left out. */
+   the margin shows the finished painting and the row along the top edge is left out.
+
+   Where they are, no stroke reads --read: each follows the scroll on its own stretch of it,
+   in the margin and in the row along the top edge alike (below), so a scroll changes only the
+   strokes being painted. --read set on the canvas would change every stroke on every frame, and
+   a fast scroll (a dragged scroll bar) stuttered under it. */
 @property --read {
   syntax: "<number>";
   inherits: true;
+  initial-value: 1;
+}
+
+/* How far a stroke in the margin has faded in, where it follows the scroll on its own. It is
+   not inherited, so a stroke's change restyles that stroke alone. */
+@property --in {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+/* --read as one stroke in the row along the top edge sees it: the same while the stroke is
+   changing, and held where it stops changing (below). Not inherited, for the same reason. */
+@property --reach {
+  syntax: "<number>";
+  inherits: false;
   initial-value: 1;
 }
 
@@ -152,8 +173,9 @@
     .paint-wide.is-map { cursor: pointer; }
     .paint-wide .stroke.is-peek { color: var(--primary); opacity: 1; }
     /* The rest stand back while one is picked out: the text's color alone would not show on
-       a stroke that is already nearly that dark. */
-    .paint-wide:has(.is-peek) .stroke:not(.is-peek) { opacity: calc(clamp(0, var(--at), 1) * 0.4); }
+       a stroke that is already nearly that dark. A filter, so it multiplies however far each
+       has faded in. */
+    .paint-wide:has(.is-peek) .stroke:not(.is-peek) { filter: opacity(0.4); }
   }
 }
 
@@ -380,10 +402,26 @@ body { overflow-x: clip; }
     body.list .main,
     .post-single .post-content { view-timeline: --wc-reading block; }
 
-    .paint {
-      animation: wc-read linear both;
-      animation-timeline: --wc-reading;
-      animation-range: entry-crossing 0% entry-crossing 100%;
+    /* In the margin a stroke follows the reader on its own stretch of the same timeline: it
+       fades in over its piece, from --p to --q, and turns from orange to its color just past
+       --r, where the next piece begins. That is what --at and the color mix above work out
+       from --read. */
+    @media (min-width: 1240px) and (min-height: 640px) {
+      .paint-wide .stroke {
+        opacity: var(--in);
+        animation: wc-in linear both, wc-done step-end both;
+        animation-timeline: --wc-reading, --wc-reading;
+        animation-range:
+          entry-crossing calc(var(--p) * 100%) entry-crossing calc(var(--q) * 100%),
+          entry-crossing calc(var(--r, var(--q)) * 100%) entry-crossing calc(var(--r, var(--q)) * 100% + 0.1%);
+      }
+
+      /* The last piece runs to the end of the page, so its stroke is never finished and stays
+         orange. */
+      .paint-wide .stroke:last-of-type { animation-name: wc-in; }
+
+      /* The stroke under the pointer is in the text's own color and fully shown (above). */
+      .paint-wide .stroke.is-peek { animation: none; }
     }
 
     /* Without a margin, on a post: the painting's own strokes, laid end to end in one row along
@@ -422,7 +460,6 @@ body { overflow-x: clip; }
         --room: calc(100cqw - var(--h, 0) * 1ch);
         --from: calc(var(--p) * var(--room));
         --to: calc(var(--r, var(--q)) * var(--room));
-        --here: calc(var(--read) * var(--room));
         --more: 0px;
         --row: "////////////////////////////////////////////////////////////////";
         position: relative;
@@ -441,7 +478,6 @@ body { overflow-x: clip; }
         body:not(.list) .paint-wide .stroke {
           --from: round(down, calc(var(--p) * var(--room)), 1ch);
           --to: round(down, calc(var(--r, var(--q)) * var(--room)), 1ch);
-          --here: round(down, calc(var(--read) * var(--room)), 1ch);
         }
       }
 
@@ -457,9 +493,20 @@ body { overflow-x: clip; }
          length. It is inked through its background, up to --now, the reader's place counted
          from this stroke's first cell: the stroke's color to three cells short of it, then
          orange, and nothing after it. A heading's own cell is inked as soon as the reader
-         reaches the heading. */
+         reaches the heading.
+
+         The reader's place is --reach, which this stroke follows only from where its piece
+         begins, --p, to where it is finished, --e: three cells past where the next piece
+         begins, when the last of its orange is gone. Before that it holds at --p, and after it
+         at --e, where the stroke looks as it would for any later place. The script in
+         extend_footer.html works out --e from the row's width; without it the stroke follows
+         to the end of the post, which looks the same and costs more. */
       body:not(.list) .paint-wide .stroke::before {
-        --now: calc(var(--here) - var(--from) + clamp(0, (var(--read) - var(--p)) * 100000, 1) * var(--more));
+        --here: calc(var(--reach) * var(--room));
+        --now: calc(var(--here) - var(--from) + clamp(0, (var(--reach) - var(--p)) * 100000, 1) * var(--more));
+        animation: wc-reach linear both;
+        animation-timeline: --wc-reading;
+        animation-range: entry-crossing calc(var(--p) * 100%) entry-crossing calc(var(--e, 1) * 100%);
         content: var(--row) var(--row) var(--row) var(--row) var(--row) var(--row) var(--row) var(--row);
         position: absolute;
         inset: 0;
@@ -468,14 +515,30 @@ body { overflow-x: clip; }
         background-clip: text;
       }
 
+      @supports (width: round(down, 1px, 1ch)) {
+        body:not(.list) .paint-wide .stroke::before {
+          --here: round(down, calc(var(--reach) * var(--room)), 1ch);
+        }
+      }
+
       body:not(.list):has(.paint) .header { padding-top: 10px; }
     }
   }
 }
 
-@keyframes wc-read {
-  from { --read: 0; }
-  to { --read: 1; }
+@keyframes wc-reach {
+  from { --reach: var(--p); }
+  to { --reach: var(--e, 1); }
+}
+
+@keyframes wc-in {
+  from { --in: 0; }
+  to { --in: 1; }
+}
+
+@keyframes wc-done {
+  from { color: var(--wc-orange); }
+  to { color: var(--c); }
 }
 
 /* Decoration gives way wherever it could cost legibility or ink. */

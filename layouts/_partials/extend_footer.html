@@ -194,6 +194,15 @@
     };
     let found = pieces();
     if (found.length !== strokes.length) return;
+    // In the row along the top edge of a narrow window a stroke changes until the reader is
+    // three cells past where the next piece begins (paint.css), and is then finished. Those
+    // cells are a share of the row, so where that is, --e, is worked out from the row as laid
+    // out: a cell's width, measured, against the row's, less a cell held for each heading. A
+    // fourth cell is added for whatever is rounded on the way. The margin's strokes ignore it.
+    const canvas = strokes[0].parentElement;
+    const probe = document.createElement('span');
+    probe.style.cssText = 'position: absolute; visibility: hidden; width: 1ch;';
+    canvas.append(probe);
     const place = () => {
       const box = content.getBoundingClientRect();
       if (!box.height) return;
@@ -209,16 +218,26 @@
         end = (rect.bottom - box.top) / box.height;
         return [(rect.top - box.top) / box.height, end];
       });
+      const cell = probe.getBoundingClientRect().width;
+      const room = canvas.clientWidth - (Number(canvas.style.getPropertyValue('--h')) || 0) * cell;
+      const past = room > 0 ? (4 * cell) / room : 1;
       spans.forEach(([begin, finish], i) => {
         const style = strokes[i].style;
+        // A stroke stays the current one until the next piece begins.
+        const next = Number((i + 1 < spans.length ? spans[i + 1][0] : 1).toFixed(4));
         style.setProperty('--p', begin.toFixed(4));
         style.setProperty('--q', finish.toFixed(4));
-        // A stroke stays the current one until the next piece begins.
-        style.setProperty('--r', (i + 1 < spans.length ? spans[i + 1][0] : 1).toFixed(4));
+        style.setProperty('--r', next.toFixed(4));
+        style.setProperty('--e', (Math.ceil(Math.min(1, next + past) * 10000) / 10000).toFixed(4));
       });
     };
     place();
-    new ResizeObserver(place).observe(content);
+    // Again when the post's height changes (an image loads), when the row's width does (the
+    // window is resized), and once the row's face has loaded, which sets a cell's width.
+    const observer = new ResizeObserver(place);
+    observer.observe(content);
+    observer.observe(canvas);
+    document.fonts?.ready.then(place);
 
     // A stroke is named by what it is and its number among its kind, over the heading it comes
     // under: "¶14", "figure 3", "code 2". A heading's stroke is named by the heading itself.
@@ -240,6 +259,37 @@
       return '';
     };
     const still = matchMedia('(prefers-reduced-motion: reduce)');
+    // A picture, video or embed above the piece can take its room only as the page nears it,
+    // after the scroll was aimed, and the piece then moves down past where the scroll stops. So
+    // while the post changes height the scroll is aimed again, until the page has been still
+    // for a moment or the reader scrolls on their own. A second click lets go of the first.
+    let release = null;
+    const follow = (aim) => {
+      release?.();
+      let timer = 0;
+      const rest = () => { clearTimeout(timer); timer = setTimeout(stop, 1000); };
+      // The observer reports the post's size once on its own when it starts; that is not a
+      // change.
+      let started = false;
+      const observer = new ResizeObserver(() => {
+        if (!started) { started = true; return; }
+        aim();
+        rest();
+      });
+      const inputs = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+      const stop = () => {
+        observer.disconnect();
+        clearTimeout(timer);
+        inputs.forEach((type) => removeEventListener(type, stop, true));
+        removeEventListener('scroll', rest);
+        release = null;
+      };
+      inputs.forEach((type) => addEventListener(type, stop, { capture: true, passive: true }));
+      addEventListener('scroll', rest, { passive: true });
+      observer.observe(content);
+      release = stop;
+      rest();
+    };
     paintMap(
       // A heading's name starts with its Markdown marker: ## for a second-level heading.
       (index) => (strokes[index].dataset.kind === 'h' ? `${'#'.repeat(Number(found[index].tagName[1]))} ${heading(index)}` : [numbers[index], heading(index)]),
@@ -248,7 +298,9 @@
         // A heading, or anything taller than the window, is brought to the top; the rest to
         // the middle.
         const top = strokes[index].dataset.kind === 'h' || target.getBoundingClientRect().height > innerHeight * 0.8;
-        target.scrollIntoView({ block: top ? 'start' : 'center', behavior: still.matches ? 'auto' : 'smooth' });
+        const aim = () => target.scrollIntoView({ block: top ? 'start' : 'center', behavior: still.matches ? 'auto' : 'smooth' });
+        aim();
+        follow(aim);
       },
     );
   })();

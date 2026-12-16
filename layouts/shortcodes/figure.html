@@ -11,6 +11,20 @@
 {{- /* Only raster images can be resized/converted to WebP or report dimensions;
 SVGs (and other non-processable formats) are served as-is. */ -}}
 {{- $processable := and $img (reflect.IsImageResourceProcessable $img) -}}
+{{- /* An SVG's size is in its own root tag. Without it the image takes no room until it loads,
+and the page below it moves down then, which also throws off a scroll aimed past it. Only a
+size the SVG declares in both width and height is used: that is the size it shows at anyway.
+The tag is near the start of the file, so only that much is searched. */ -}}
+{{- $svgWidth := "" -}}
+{{- $svgHeight := "" -}}
+{{- if and $img (not $processable) (eq $img.MediaType.Type "image/svg+xml") -}}
+{{- with findRE `<svg[\s>][^>]*>` (substr $img.Content 0 4096) 1 -}}
+{{- $tag := index . 0 -}}
+{{- $w := findRESubmatch `\swidth\s*=\s*["']([0-9.]+)(?:px)?["']` $tag 1 -}}
+{{- $h := findRESubmatch `\sheight\s*=\s*["']([0-9.]+)(?:px)?["']` $tag 1 -}}
+{{- if and $w $h }}{{ $svgWidth = index $w 0 1 }}{{ $svgHeight = index $h 0 1 }}{{ end -}}
+{{- end -}}
+{{- end -}}
 {{- $sizes := (slice "320" "768" "1024") -}}
 {{- $useResponsiveImages := and hugo.IsProduction $processable -}}
 <figure{{ if or (.Get "class") (eq (.Get "align") "center") }} class="{{ if eq (.Get "align") "center" }}align-center {{ end }}{{ with .Get "class" }}{{ . }}{{ end }}"{{ end }}>
@@ -19,7 +33,7 @@ SVGs (and other non-processable formats) are served as-is. */ -}}
 {{ end -}}
 {{- /* Lazy-image auto sizing follows actual layout, including authored widths.
 Older browsers use the reading column; explicit widths retain their prior fallback. */ -}}
-<img loading="lazy"{{ if $useResponsiveImages }} sizes="auto, {{ if .Get "width" }}100vw{{ else }}(max-width: 700px) calc(100vw - 40px), (max-width: 768px) calc(100vw - 28px), (max-width: 828px) calc(100vw - 48px), 780px{{ end }}" srcset="{{- range $size := $sizes -}}{{- if (ge $img.Width $size) -}}{{ printf "%s %s" (($img.Resize (printf "%sx webp" $size)).Permalink) (printf "%sw," $size) -}}{{ end }}{{- end -}}{{$img.Permalink }} {{printf "%dw" ($img.Width)}}"{{ end }} src="{{ .Get "src" }}{{- if and (not $raw) (eq (.Get "align") "center") }}#center{{- end }}"{{ if or (.Get "alt") (.Get "caption") }} alt="{{ with .Get "alt" }}{{ . }}{{ else }}{{ .Get "caption" | markdownify | plainify }}{{ end }}"{{ end }}{{ if and $img (not (or (.Get "width") (.Get "height"))) }}{{ if $processable }} width="{{ $img.Width }}" height="{{ $img.Height }}"{{ end }}{{ else }}{{ with .Get "width" }} width="{{ . }}"{{ end }}{{ with .Get "height" }} height="{{ . }}"{{ end }}{{ end }} />
+<img loading="lazy"{{ if $useResponsiveImages }} sizes="auto, {{ if .Get "width" }}100vw{{ else }}(max-width: 700px) calc(100vw - 40px), (max-width: 768px) calc(100vw - 28px), (max-width: 828px) calc(100vw - 48px), 780px{{ end }}" srcset="{{- range $size := $sizes -}}{{- if (ge $img.Width $size) -}}{{ printf "%s %s" (($img.Resize (printf "%sx webp" $size)).Permalink) (printf "%sw," $size) -}}{{ end }}{{- end -}}{{$img.Permalink }} {{printf "%dw" ($img.Width)}}"{{ end }} src="{{ .Get "src" }}{{- if and (not $raw) (eq (.Get "align") "center") }}#center{{- end }}"{{ if or (.Get "alt") (.Get "caption") }} alt="{{ with .Get "alt" }}{{ . }}{{ else }}{{ .Get "caption" | markdownify | plainify }}{{ end }}"{{ end }}{{ if and $img (not (or (.Get "width") (.Get "height"))) }}{{ if $processable }} width="{{ $img.Width }}" height="{{ $img.Height }}"{{ else if $svgWidth }} width="{{ $svgWidth }}" height="{{ $svgHeight }}"{{ end }}{{ else }}{{ with .Get "width" }} width="{{ . }}"{{ end }}{{ with .Get "height" }} height="{{ . }}"{{ end }}{{ end }} />
 {{ if .Get "link" -}}
 </a>
 {{ end -}}

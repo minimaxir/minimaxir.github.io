@@ -112,8 +112,6 @@ h1, h2, h3, h4, h5, h6 {
   text-wrap: balance;
 }
 
-p, li, figcaption { text-wrap: pretty; }
-
 ::selection {
   background: var(--wc-orange);
   color: var(--wc-ink);
@@ -515,8 +513,10 @@ p, li, figcaption { text-wrap: pretty; }
   top: 0;
   inset-inline-end: 100%;
   display: block;
+  /* The cell between the marker and the heading is a margin: as padding it was part of the
+     link, and the marker turned orange while the pointer was still in that gap. */
   margin: 0;
-  padding-inline-end: 1ch;
+  margin-inline-end: 1ch;
   color: var(--wc-red);
   font: inherit;
   text-decoration: none;
@@ -540,7 +540,13 @@ p, li, figcaption { text-wrap: pretty; }
   }
 }
 
-.post-content.md-content :is(h1, h2, h3, h4, h5, h6) .anchor:focus-visible { outline-offset: 0; }
+/* Focused from the keyboard, the marker takes the cell back inside, so its focus ring is drawn
+   where it always was. */
+.post-content.md-content :is(h1, h2, h3, h4, h5, h6) .anchor:focus-visible {
+  outline-offset: 0;
+  padding-inline-end: 1ch;
+  margin-inline-end: 0;
+}
 
 .post-content a:not(.anchor, .wc-button),
 .home-info .entry-content a,
@@ -1158,6 +1164,9 @@ details.toc .inner a { color: var(--wc-link); text-decoration: underline; text-d
 
 .terms-tags { gap: 0 2ch; }
 .terms-tags a { background-color: transparent; transition: none; }
+/* A tag's count is a superscript, which raised the line it sits on and left the fill, centered on
+   the link, above the tag's name. Taking it out of the line keeps the link one text line tall. */
+.terms-tags a sup { line-height: 0; }
 
 /* A missing page is reported the way a shell reports a missing file. */
 .not-found {
@@ -1289,6 +1298,73 @@ details.toc .inner a { color: var(--wc-link); text-decoration: underline; text-d
   .paginav { flex-direction: column; }
   .paginav a { width: 100%; }
   .paginav .next { text-align: start; }
+}
+
+/* ========================================
+   Mouse pointers
+   ======================================== */
+
+/* A control is drawn one text line tall in a hit area a finger can find: 44px, or 24px for the
+   small links. A mouse finds a line exactly, and with the room inside the control it turned orange
+   while the pointer was still in the gap above or below the label. Where the pointer can hover
+   and is precise, the room moves outside the control, so it answers only where it is drawn; the
+   page lays out as before, and touch screens keep the larger targets. */
+@media (hover: hover) and (pointer: fine) {
+  :root { --hit-room: calc((44px - var(--term-lh)) / 2); }
+
+  .header-nav .logo { padding-block: 0; margin-block: 9px; }
+
+  .header-nav .menu a,
+  .theme-toggle { min-height: 0; margin-block: var(--hit-room); }
+
+  .pagination a,
+  .terms-tags a { line-height: var(--term-lh); margin-block: var(--hit-room); }
+
+  .social-icons a,
+  .post-tags a,
+  .share-buttons li a { padding-block: 0; margin-block: calc((24px - var(--term-lh)) / 2); }
+
+  /* A summary's margins would pass through the disclosure around it, so the room is the
+     disclosure's own padding, and under the summary while the contents follow it. */
+  details.toc { padding-top: var(--hit-room); }
+  details.toc:not([open]) { padding-bottom: var(--hit-room); }
+  details.toc summary { min-height: 0; }
+  details.toc[open] summary { margin-bottom: var(--hit-room); }
+
+  /* The copy control's page-colored box is a cell wider than its fill on each side, to break the
+     dashes around it; that cell is now a shadow, outside the control. */
+  .post-content .copy-code {
+    top: 0;
+    padding: 0;
+    margin-inline: 1ch;
+    background-size: 100% 100%, 100% 100%;
+    box-shadow: -1ch 0 var(--theme), 1ch 0 var(--theme);
+  }
+
+  /* Focused from the keyboard, a control takes its room back inside, at the same size, so its
+     focus ring is drawn where it always was. */
+  .header-nav .logo:focus-visible { padding-block: 9px; margin-block: 0; }
+
+  :is(.header-nav .menu a, .theme-toggle, .pagination a, .terms-tags a):focus-visible {
+    padding-block: var(--hit-room);
+    margin-block: 0;
+  }
+
+  :is(.social-icons a, .post-tags a, .share-buttons li a):focus-visible {
+    padding-block: calc((24px - var(--term-lh)) / 2);
+    margin-block: 0;
+  }
+
+  details.toc:has(> summary:focus-visible) { padding-block: 0; }
+  details.toc summary:focus-visible { min-height: 44px; margin-bottom: 0; }
+
+  .post-content .copy-code:focus-visible {
+    top: -8px;
+    padding: 8px 1ch;
+    margin-inline: 0;
+    background-size: calc(100% - 2ch) var(--term-lh), 100% var(--term-lh);
+    box-shadow: none;
+  }
 }
 
 /* ========================================
