@@ -1,0 +1,17 @@
+{{- /* A code block as a terminal window: +--[ language ]-----+ over the highlighted code.
+       Takes "html" (the highlighted block), "lang" (the fence language), and an optional "title"
+       that replaces the language, such as a file name. Plain-text blocks get an untitled border. */ -}}
+{{- $names := dict "py" "python" "py3" "python" "python3" "python" "sh" "shell" "bash" "shell" "zsh" "shell" "console" "shell" "md" "markdown" "yml" "yaml" "js" "javascript" "ts" "typescript" "golang" "go" "rs" "rust" -}}
+{{- $lang := lower (.lang | default "") -}}
+{{- $label := index $names $lang | default $lang -}}
+{{- if in (slice "txt" "text" "plaintext" "plain" "fallback") $label }}{{ $label = "" }}{{ end -}}
+{{- /* Prose in a code block (a prompt, a transcript, Markdown) wraps; code never does. */ -}}
+{{- $wrap := in (slice "" "txt" "text" "plaintext" "plain" "fallback" "markdown") (index $names $lang | default $lang) -}}
+<div class="term term--code{{ if $wrap }} term--wrap{{ end }}">
+{{- /* A title the author wrote (a file name) is content and is real text. The language name is
+       chrome: it rides in an attribute and CSS draws it, so it stays out of the RSS feed, the
+       search index, and anything else that reads the page's text. */ -}}
+<div class="term-top">{{ if .title }}<span class="term-cap" aria-hidden="true"></span><span class="term-title">{{ .title }}</span><span class="term-fill term-fill--titled" aria-hidden="true"></span>{{ else if $label }}<span class="term-cap" aria-hidden="true"></span><span class="term-title" data-title="{{ $label }}"></span><span class="term-fill term-fill--titled" aria-hidden="true"></span>{{ else }}<span class="term-fill" aria-hidden="true"></span>{{ end }}</div>
+{{ .html }}
+<div class="term-bottom" aria-hidden="true"></div>
+</div>

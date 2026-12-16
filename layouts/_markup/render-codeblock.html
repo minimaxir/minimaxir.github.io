@@ -1,0 +1,2 @@
+{{- $result := transform.HighlightCodeBlock . -}}
+{{- partial "codeframe.html" (dict "lang" .Type "html" $result.Wrapped) -}}

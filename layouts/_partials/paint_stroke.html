@@ -1,0 +1,60 @@
+{{- /* One stroke of the margin painting (partials/paint.html), as text: .len rows of .glyph,
+       .w bristles wide, each row one cell left of the one above.
+
+       Bristle tracks start and stop on different rows so the ends fray, by up to the shares
+       .top and .tail of the stroke's length, and a bristle skips a cell now and then: never
+       the first, so every row between the frayed ends has ink. Every choice is a hash of
+       .seed, so one seed always gives one stroke, and a stroke given no seed is plain.
+
+       This is the painting's inner loop, and a template pays for every cell it visits, so
+       the caller keeps each result (partialCached) under everything it depends on. A stroke
+       with no seed depends on nothing but its glyph, width and length, and the whole site
+       types it once; so does a post's stroke on the lists that show it. Only the frayed rows
+       are built cell by cell; the rows between are the full width, less at most one skipped
+       cell. */ -}}
+{{- $seed := .seed -}}
+{{- $w := .w -}}
+{{- $len := .len -}}
+{{- $glyph := .glyph -}}
+{{- $skips := and $seed (gt $w 1) -}}
+{{- $full := strings.Repeat $w $glyph -}}
+{{- /* Each bristle's first row and the row after its last, and the rows where all are on. */ -}}
+{{- $tops := slice -}}
+{{- $tails := slice -}}
+{{- $whole := 0 -}}
+{{- $frayed := $len -}}
+{{- if or .tail .top -}}
+  {{- range $j := seq 0 (sub $w 1) -}}
+    {{- $a := div (float (mod (hash.FNV32a (printf "%s|%d|e" $seed $j)) 1000)) 1000 -}}
+    {{- $b := div (float (mod (hash.FNV32a (printf "%s|%d|s" $seed $j)) 1000)) 1000 -}}
+    {{- $stop := sub $len (int (math.Floor (mul (math.Pow $a 1.5) $len $.tail))) -}}
+    {{- $start := int (math.Floor (mul (math.Pow $b 2) $len $.top)) -}}
+    {{- $tails = $tails | append $stop -}}
+    {{- $tops = $tops | append $start -}}
+    {{- if gt $start $whole }}{{ $whole = $start }}{{ end -}}
+    {{- if lt $stop $frayed }}{{ $frayed = $stop }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- $lines := slice -}}
+{{- range $r := seq 0 (sub $len 1) -}}
+  {{- $row := $full -}}
+  {{- if or (lt $r $whole) (ge $r $frayed) -}}
+    {{- $row = "" -}}
+    {{- range $j := seq 0 (sub $w 1) -}}
+      {{- $row = printf "%s%s" $row (cond (and (ge $r (index $tops $j)) (lt $r (index $tails $j))) $glyph " ") -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if $skips -}}
+    {{- $h := hash.FNV32a (printf "%s|%d" $seed $r) -}}
+    {{- if lt (mod $h 100) (mul 4 (sub $w 1)) -}}
+      {{- $j := add 1 (mod (div $h 100) (sub $w 1)) -}}
+      {{- $after := "" -}}
+      {{- if lt (add $j 1) $w }}{{ $after = slicestr $row (add $j 1) }}{{ end -}}
+      {{- $row = printf "%s %s" (slicestr $row 0 $j) $after -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $row = strings.TrimRight " " $row -}}
+  {{- if $row }}{{ $row = printf "%s%s" (strings.Repeat (sub (sub $len 1) $r) " ") $row }}{{ end -}}
+  {{- $lines = $lines | append $row -}}
+{{- end -}}
+{{- return (delimit $lines "\n") -}}

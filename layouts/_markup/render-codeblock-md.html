@@ -7,4 +7,4 @@
 {{- $sentinel := "HUGOCHROMASTRONGOPENSENTINEL9E21" -}}
 {{- $protected := replace $highlighted `class="gs">**` (printf `class="gs">%s` $sentinel) -}}
 {{- $repaired := replaceRE `\*\*([^*<>]+)\*\*` `<span class="gs">**${1}**</span>` $protected -}}
-{{- replace $repaired $sentinel "**" | safeHTML -}}
+{{- partial "codeframe.html" (dict "lang" .Type "html" (replace $repaired $sentinel "**" | safeHTML)) -}}

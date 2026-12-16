@@ -1,5 +1,5 @@
 /* Static pairs are the baseline. A tiny script adds clipping and drag handling. */
-.post-content .wc-image-slider { margin: 32px 0; padding-top: 16px; border-top: 2px solid var(--wc-teal); min-width: 0; }
+.post-content .wc-image-slider { margin: 32px 0; min-width: 0; }
 .post-content .wc-image-slider__title { margin: 0 0 12px; font-size: 1.1em; }
 .post-content .wc-image-slider__key { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 16px; font-size: 15px; }
 .post-content .wc-image-slider__key strong { display: inline-block; margin-inline-end: 6px; padding: 0 7px; border-bottom: 3px solid var(--wc-red); }
@@ -56,12 +56,12 @@
   line-height: 1;
   cursor: ew-resize;
   touch-action: none;
-  user-select: none;
+  -webkit-user-select: none; user-select: none;
   pointer-events: auto;
 }
 .post-content .wc-image-slider__grip:hover,
-.post-content .wc-image-slider.is-dragging .wc-image-slider__grip { background: var(--wc-blue-soft); }
-.post-content .wc-image-slider__grip:focus-visible { outline: 3px solid var(--wc-teal); outline-offset: 3px; }
+.post-content .wc-image-slider.is-dragging .wc-image-slider__grip { color: var(--wc-ink); background: var(--wc-orange); }
+.post-content .wc-image-slider__grip:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
 
 @media (max-width: 600px) {
   .post-content .wc-image-slider:not([data-slider-ready]) > .wc-image-slider__stage { grid-template-columns: minmax(0, 1fr); }

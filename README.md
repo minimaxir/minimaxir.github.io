@@ -1,6 +1,8 @@
 # Max Woolf's Blog
 
-A blog by Max Woolf hosted on GitHub Pages, generated using [Hugo](https://gohugo.io) and the [PaperMod](https://github.com/adityatelange/hugo-PaperMod) theme (with additional modifications)
+A blog by Max Woolf hosted on GitHub Pages, generated using [Hugo](https://gohugo.io) and the [PaperMod](https://github.com/adityatelange/hugo-PaperMod) theme (with significant additional modifications)
+
+**The MIT LICENSE ONLY applies to the files within the `/content` folder. ALL OTHER FILES—INCLUDING THE CUSTOM THEME OVERRIDES—HAVE AN ALL RIGHTS RESERVED LICENSE.**
 
 ## Posts
 

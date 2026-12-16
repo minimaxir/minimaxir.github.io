@@ -1,0 +1,73 @@
+/* Footnote tips: point at a footnote's number, or reach it with the keyboard, and the note opens
+   beside it in a small window titled with its Markdown marker, +--[ ^1 ]-----+.
+   partials/footnote_tips.html writes the window into the page at build time; nothing here needs
+   script. The reference is still a link to the full footnote, which is the only form touch
+   screens, print, and browsers without CSS anchor positioning get. */
+.fn-tip,
+.fn-tip[hidden] { display: none; }
+
+@supports (position-area: top) and (anchor-scope: --wc-fn) {
+  /* One anchor name serves every footnote: each reference scopes it to itself. */
+  .post-content sup.fn { anchor-scope: --wc-fn; }
+  .post-content sup.fn > .footnote-ref { anchor-name: --wc-fn; }
+
+  /* The tip sits above its number, centered on it, sliding sideways to stay in the window and
+     flipping below when there is no room above. Its padding is the gap to the number, so the
+     pointer can cross it without the tip closing. */
+  .post-content .fn-tip[hidden] {
+    display: block;
+    position: fixed;
+    position-anchor: --wc-fn;
+    position-area: top span-all;
+    position-try-fallbacks: flip-block;
+    position-visibility: anchors-visible;
+    z-index: 30;
+    width: min(54ch, 100vw - 24px);
+    margin: 0 12px;
+    padding: 12px 0;
+    visibility: hidden;
+    /* A short wait on the way out, so the pointer can travel from the number to the tip. */
+    transition: visibility 0s linear 0.15s;
+    color: var(--primary);
+    font: 400 var(--term-size) / var(--term-lh) var(--wc-code-font);
+    letter-spacing: normal;
+    text-align: start;
+    text-indent: 0;
+    text-transform: none;
+    white-space: normal;
+    cursor: auto;
+  }
+
+  /* A slightly longer wait on the way in, so tips do not flash as the pointer crosses a line. */
+  .post-content sup.fn:has(> .footnote-ref:focus-visible) > .fn-tip {
+    visibility: visible;
+    transition-delay: 0s;
+  }
+
+  @media (hover: hover) {
+    .post-content sup.fn:hover > .fn-tip {
+      visibility: visible;
+      transition-delay: 0.2s;
+    }
+  }
+}
+
+/* The window is opaque, with a margin of page color so the text behind does not touch its border. */
+.fn-tip__window {
+  display: block;
+  background: var(--theme);
+  outline: 8px solid var(--theme);
+}
+
+.fn-tip__body {
+  display: block;
+  padding: 2px calc(var(--term-ch) * 3) 4px;
+  font: 400 0.9375rem / 1.55 var(--wc-text-font);
+  overflow-wrap: anywhere;
+}
+
+.fn-tip__break { display: block; height: 0.6em; }
+
+@media print {
+  .post-content .fn-tip[hidden] { display: none; }
+}

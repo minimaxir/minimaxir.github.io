@@ -2,28 +2,48 @@
 {{- if (and .Params.cover.image (not $.isHidden)) }}
 {{- $alt := (.Params.cover.alt | default .Params.cover.caption | plainify) }}
 {{- $loading := cond $.IsSingle "eager" "lazy" }}
+{{- $pageBundleCover     := (.Resources.ByType "image").GetMatch (printf "*%s*" (.Params.cover.image)) }}
+{{- $globalResourcesCover := (resources.ByType "image").GetMatch (printf "*%s*" (.Params.cover.image)) }}
+{{- $cover := (or $pageBundleCover $globalResourcesCover)}}
+{{- /* A cover named in front matter whose file is not in the bundle, in assets, or in static would
+       be a broken image. Safari draws a broken image at full width as a square the height of the
+       column, so a missing file is left out and reported at build time instead. */ -}}
+{{- $elsewhere := or (findRE `^(https?:)?//` .Params.cover.image) (fileExists (path.Join "static" .Params.cover.image)) }}
+{{- if not (or $cover $elsewhere) }}
+{{- warnidf "cover-image-missing" "cover image %q not found for %s; no cover is shown" .Params.cover.image .File.Path }}
+{{- else }}
 <figure class="entry-cover">
     {{- $responsiveImages := (.Params.cover.responsiveImages | default site.Params.cover.responsiveImages) | default true }}
     {{- $addLink := (and site.Params.cover.linkFullImages $.IsSingle) }}
-    {{- $pageBundleCover     := (.Resources.ByType "image").GetMatch (printf "*%s*" (.Params.cover.image)) }}
-    {{- $globalResourcesCover := (resources.ByType "image").GetMatch (printf "*%s*" (.Params.cover.image)) }}
-    {{- $cover := (or $pageBundleCover $globalResourcesCover)}}
     {{- if $cover -}}{{/* i.e it is present in page bundle */}}
         {{- if $addLink }}<a href="{{ (path.Join .RelPermalink .Params.cover.image) | absURL }}" target="_blank"
             rel="noopener noreferrer">{{ end -}}
         {{- $sizes := (slice "360" "480" "720" "1080" "1500") }}
-        {{- $processableFormats := (slice "jpg" "jpeg" "png" "tif" "bmp" "gif") -}}
-        {{- if hugo.IsExtended -}}
-            {{- $processableFormats = $processableFormats | append "webp" -}}
-        {{- end -}}
+        {{- $processableFormats := (slice "jpg" "jpeg" "png" "tif" "bmp" "gif" "webp") -}}
         {{- $prod := (hugo.IsProduction | or (eq site.Params.env "production")) }}
-        {{- if (and (in $processableFormats $cover.MediaType.SubType) ($responsiveImages) (eq $prod true)) }}
+        {{- if (and (in $processableFormats $cover.MediaType.SubType) ($responsiveImages) (eq $prod true) $.IsSingle) }}
         <img loading="{{$loading}}" srcset="{{- range $size := $sizes -}}
                         {{- if (ge $cover.Width $size) -}}
                         {{ printf "%s %s" (($cover.Resize (printf "%sx webp" $size)).Permalink) (printf "%sw ," $size) -}}
                         {{ end }}
                     {{- end -}}{{$cover.Permalink }} {{printf "%dw" ($cover.Width)}}" 
             sizes="(min-width: 768px) 720px, 100vw" src="{{ $cover.Permalink }}" alt="{{ $alt }}" 
+            width="{{ $cover.Width }}" height="{{ $cover.Height }}">
+        {{- else if (and (in $processableFormats $cover.MediaType.SubType) ($responsiveImages) (eq $prod true)) }}
+        {{- /* In a list the picture is drawn 324px wide (36 cells of the code face) beside the title.
+               Its copies are cut at exactly one, two and three times that, so a screen of any
+               density gets a file whose pixels match the screen's and the browser does not
+               resample it, and they are saved at high quality with a sharp filter, because many
+               covers are charts and screenshots whose text has to stay legible this small. A
+               cover narrower than a copy is never enlarged; the original stands in. */ -}}
+        {{- $slot := 324 }}
+        <img loading="{{$loading}}" srcset="{{- range $density := (slice 1 2 3) -}}
+                        {{- $w := mul $slot $density -}}
+                        {{- if (gt $cover.Width $w) -}}
+                        {{ printf "%s %dw, " (($cover.Resize (printf "%dx webp q92 Lanczos" $w)).Permalink) $w -}}
+                        {{- end -}}
+                    {{- end -}}{{ $cover.Permalink }} {{ printf "%dw" $cover.Width }}"
+            sizes="(min-width: 701px) {{ $slot }}px, 100vw" src="{{ $cover.Permalink }}" alt="{{ $alt }}"
             width="{{ $cover.Width }}" height="{{ $cover.Height }}">
         {{- else }}{{/* Unprocessable image or responsive images disabled */}}
         <img loading="{{$loading}}" src="{{ (path.Join .RelPermalink .Params.cover.image) | absURL }}" alt="{{ $alt }}">
@@ -39,5 +59,6 @@
         {{ with .Params.cover.caption }}<p>{{ . | markdownify }}</p>{{- end }}
     {{- end }}
 </figure>
+{{- end }}{{/* End missing-file check */}}
 {{- end }}{{/* End image */}}
 {{- end -}}{{/* End context */ -}}

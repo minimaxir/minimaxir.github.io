@@ -1,26 +1,45 @@
+/* The author's closing note: the post's call to action, set on the painted block (.term--slashed
+   in custom.css). Text is ink on orange in both themes, a step larger than the notes around it. */
 .post-cta {
-  margin: 32px 0;
-  padding: 28px;
-  border: 1px solid var(--border);
-  border-inline-start: 6px solid var(--wc-red);
-  background: var(--code-bg);
-  background: color-mix(in srgb, var(--wc-orange) 14%, var(--entry));
-  color: var(--content);
+  margin: 56px 0 44px;
   overflow-wrap: anywhere;
 }
-.post-cta > :first-child { margin-top: 0; }
-.post-cta > :last-child { margin-bottom: 0; }
-.post-cta :is(h2, h3, h4, h5, h6),
-.post-cta > p:first-child > strong:only-child { font-size: 1.2em; }
+
+.post-cta > .post-cta__body {
+  display: flow-root;
+  padding: 18px calc(var(--term-ch) * 3) 20px;
+  color: var(--wc-ink);
+  background: var(--wc-orange);
+  font-size: 1.08em;
+  font-weight: 500;
+}
+
+.post-cta__body > :first-child { margin-top: 0; }
+.post-cta__body > :last-child { margin-bottom: 0; }
+.post-cta__body :is(h2, h3, h4, h5, h6) { color: var(--wc-ink); font-size: 1.2em; }
+
+/* Blue does not clear contrast on orange, so links here are ink, and invert under the pointer. */
+.post-content .post-cta a,
 .post-cta a {
-  color: var(--wc-link);
-  font-weight: 600;
+  color: var(--wc-ink);
+  font-weight: 700;
   text-decoration: underline;
-  text-decoration-thickness: 1.5px;
+  text-decoration-thickness: 2px;
   text-underline-offset: 3px;
   box-shadow: none;
 }
-.post-cta a:hover { color: #191919; background: var(--wc-orange); }
-@media (max-width: 600px) {
-  .post-cta { padding: 20px; }
+
+@media (hover: hover) {
+  .post-content .post-cta a:hover,
+  .post-cta a:hover { color: var(--wc-orange); background: var(--wc-ink); }
+}
+.post-cta a:focus-visible { outline: 3px solid var(--wc-ink); outline-offset: 2px; }
+
+@media (max-width: 700px) {
+  .post-cta > .post-cta__body { padding-inline: calc(var(--term-ch) * 2); }
+}
+
+@media print {
+  .post-cta > .post-cta__body { background: none; border: 1px solid; }
+  .post-cta > :is(.term-top, .term-bottom) { display: none; }
 }

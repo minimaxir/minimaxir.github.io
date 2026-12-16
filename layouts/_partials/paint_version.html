@@ -1,0 +1,11 @@
+{{- /* What the painting's own templates say, as a hash, worked out once a build
+       (partialCached). partials/paint_once.html keeps a post's painting from one rebuild to
+       the next for as long as nothing it is made from has changed, and these two templates
+       are part of what it is made from: edit one while the server runs and every painting is
+       typed again. If one of them is moved or renamed, the build stops here: give it the
+       new path. */ -}}
+{{- $version := "" -}}
+{{- range slice "layouts/_partials/paint.html" "layouts/_partials/paint_stroke.html" -}}
+  {{- $version = printf "%s%s" $version (os.ReadFile . | hash.XxHash) -}}
+{{- end -}}
+{{- return $version -}}

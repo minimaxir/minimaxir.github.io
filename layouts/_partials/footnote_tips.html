@@ -1,0 +1,27 @@
+{{- /* Footnote tips: copies each footnote's text into a small window beside its reference, so
+       footnotes.css can show it when the reference is pointed at or focused. No script runs.
+
+       The copy is for sighted pointer and keyboard users only. It carries the hidden attribute,
+       so it stays out of reader modes and unstyled views, and aria-hidden with unfocusable
+       links, so assistive technology reads the footnote once, where it already is. A footnote
+       holding anything but paragraphs (a list, code, an image) is left alone: its reference
+       still jumps to it, as before. Returns the content with the tips added. */ -}}
+{{- $content := string . -}}
+{{- range findRESubmatch `(?s)<li id="fn:(\d+)">\s*(.*?)\s*</li>` $content -}}
+  {{- $n := index . 1 -}}
+  {{- $body := index . 2 -}}
+  {{- if not (findRE `<(ul|ol|li|dl|pre|table|blockquote|div|figure|img|picture|svg|iframe|video|details|h[1-6])[\s>]` $body 1) -}}
+    {{- /* Drop the return arrow, flatten paragraphs to lines, and take the links out of the tab order. */ -}}
+    {{- $body = replaceRE `(?s)(&#160;|&nbsp;|\s)*<a href="#fnref[^"]*" class="footnote-backref".*?</a>` "" $body -}}
+    {{- $body = replaceRE `</p>\s*<p>` `<span class="fn-tip__break"></span>` $body -}}
+    {{- $body = replaceRE `</?p>` "" $body -}}
+    {{- $body = replaceRE ` id="[^"]*"` "" $body -}}
+    {{- $body = replaceRE `<a ` `<a tabindex="-1" ` $body -}}
+    {{- $tip := printf `<span class="fn-tip" hidden aria-hidden="true"><span class="fn-tip__window term"><span class="term-top"><span class="term-cap"></span><span class="term-title">^%s</span><span class="term-fill term-fill--titled"></span></span><span class="fn-tip__body">%s</span><span class="term-bottom"></span></span></span>` $n $body -}}
+    {{- /* A $ in the footnote would otherwise be read as a capture group. */ -}}
+    {{- $tip = replace $tip "$" "$$" -}}
+    {{- $ref := printf `<sup id="fnref(\d*):%s">(<a href="#fn:%s" class="footnote-ref" role="doc-noteref">.*?</a>)</sup>` $n $n -}}
+    {{- $content = replaceRE $ref (printf `<sup id="fnref${1}:%s" class="fn">${2}%s</sup>` $n $tip) $content -}}
+  {{- end -}}
+{{- end -}}
+{{- return $content -}}

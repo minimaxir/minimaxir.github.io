@@ -1,0 +1,447 @@
+{{- /* The speed-paint: brush strokes typed as characters in the page's own terminal face, with
+       one orange stroke, after the reference.
+
+       The painting is painted while the page is read, and every stroke stands for a piece of
+       the page with its size:
+       - A post gets one stroke for each piece of its body, in reading order along one line
+         across the canvas, and each kind of piece has its own mark and color: a paragraph is
+         typed in /, a list in -, a quotation in >, code in \, a figure in :, a table in +, and
+         a heading in the # of its own marker. A stroke's length is the piece's length in words
+         against the post's longest paragraph, so the painting is a profile of how the post is
+         written: the line swells through long paragraphs, thins through short ones, and
+         changes color where the writing gives way to code or pictures.
+       - A list gets one stroke for each post it shows, sized by the post's reading time
+         against the longest post on the site, so a page of long posts is thickly painted.
+       paint.css lays a stroke down as the reader reaches its part of the page: the stroke going
+       on now is orange, and a finished one is its kind's color (blue, on a list). Only the
+       post feeds are painted as lists (the home page and a section): a tag's or category's
+       list, the archive, search and the 404 page get no paint.
+
+       This template is given only what the painting is made from, never the page, so the
+       hash partials/paint_once.html keeps it under cannot miss anything: a post's .body as
+       rendered and the .seed of its source text, or a list's .posts (each with its .seed,
+       .link, .title and .minutes of reading), the .longest reading time on the site and the
+       list's own .seed.
+
+       Two forms are drawn. With a margin to spare, the strokes build up down the right of the
+       page. Without one, a post's strokes are laid end to end along the top edge instead. Both
+       repeat what the scroll bar already says, so they are hidden from assistive technology. */ -}}
+{{- $article := isset . "body" -}}
+{{- $legend := "" -}}
+{{- /* One number for each stroke, in the unit that sets its size: a piece's words on a post
+       (a heading's level, for a heading) and a post's reading time on a list. $largest is
+       set on a list: the number that earns the largest stroke, where the smallest is $wMin
+       bristles by $floor rows. On a post $floor is the shortest stroke's length in rows. */ -}}
+{{- $sizes := slice -}}
+{{- /* The room each stroke's piece takes on the page, and their sum. A piece begins where
+       the share of the room before it ends. */ -}}
+{{- $rooms := slice -}}
+{{- $total := 0 -}}
+{{- /* On a list, the post each stroke stands for: the painting is also a map of the page (see
+       extend_footer.html), and a stroke there leads to its post. A post's stroke is drawn
+       from the post's own seed, its path, so a post has the same stroke on every list that
+       shows it at the same size, and that stroke is typed once. */ -}}
+{{- $posts := slice -}}
+{{- /* On a post, what kind of piece each stroke stands for (p paragraph, l list, q quotation,
+       c code, f figure, t table, h heading). $glyphs is the character each kind is typed in,
+       the mark Markdown or the page itself gives it where there is one: a list's -, a
+       quotation's >, a heading's #. Code gets the slash prose never uses. $tones names its
+       color in paint.css; a kind without one takes the two blues. */ -}}
+{{- $kinds := slice -}}
+{{- $glyphs := dict "p" "/" "l" "-" "q" ">" "c" `\` "f" ":" "t" "+" "h" "#" -}}
+{{- $tones := dict "q" "quote" "c" "code" "f" "figure" "t" "table" "h" "heading" -}}
+{{- $key := "" -}}
+{{- $longest := 1 -}}
+{{- $largest := 0 -}}
+{{- $wMin := 2 -}}
+{{- $floor := 6 -}}
+{{- if $article -}}
+  {{- /* The post's body is read as the browser will lay it out: one piece for each element
+         directly inside it. Footnotes are left out, and so is text that is never shown as
+         prose (scripts, styles, captions). The tags that neither open nor close a piece are
+         dropped first, so what is left is text and the tags that matter, and the loop below
+         has a few steps for each piece and not one for every tag. Highlighted code is nearly
+         all spans, and a search for one fixed tag is far quicker than one for any of fifty,
+         so the spans go on their own. The script in extend_footer.html picks out the same
+         pieces on the page, so the two have to stay in step. */ -}}
+  {{- $body := lower (index (split .body `<div class="footnotes"`) 0) -}}
+  {{- $body = replaceRE `<span(?:\s[^>]*)?>` "" (replace $body "</span>" "") -}}
+  {{- if in $body "<svg" }}{{ $body = replaceRE `(?s)<svg[\s>].*?</svg>` "<img>" $body }}{{ end -}}
+  {{- if in $body "<!--" }}{{ $body = replaceRE `(?s)<!--.*?-->` "" $body }}{{ end -}}
+  {{- range slice "script" "style" "template" "noscript" "figcaption" -}}
+    {{- if in $body (print "<" .) }}{{ $body = replaceRE (printf `(?s)<%s[\s>].*?</%s>` . .) "" $body }}{{ end -}}
+  {{- end -}}
+  {{- $body = replaceRE `</?(?:a|code|em|strong|b|i|u|s|sup|sub|small|abbr|mark|kbd|del|ins|cite|q|time|br|wbr|hr|li|tr|td|th|thead|tbody|tfoot|colgroup|col|caption|dt|dd|summary|source|track)(?:\s[^>]*)?/?>` "" $body -}}
+  {{- range slice "&nbsp;" "&#160;" "&#xa0;" }}{{ $body = replace $body . " " }}{{ end -}}
+  {{- /* What a tag does: a box holds a piece and can hold other boxes, so its depth is
+         counted; a paragraph holds one unless it is inside a box; a shown element shows
+         something without words. Any other tag is passed over. */ -}}
+  {{- $roles := dict "p" "p" "img" "shown" "iframe" "shown" "video" "shown" "audio" "shown" "embed" "shown" "object" "shown" "canvas" "shown" "picture" "shown" "div" "box" "figure" "box" "blockquote" "box" "ul" "box" "ol" "box" "dl" "box" "table" "box" "pre" "box" "details" "box" "section" "box" "aside" "box" "article" "box" "header" "box" "footer" "box" "nav" "box" "form" "box" "fieldset" "box" "address" "box" "main" "box" "center" "box" "h1" "box" "h2" "box" "h3" "box" "h4" "box" "h5" "box" "h6" "box" -}}
+  {{- $headings := dict "h1" 1 "h2" 2 "h3" 3 "h4" 4 "h5" 5 "h6" 6 -}}
+  {{- $depth := 0 -}}
+  {{- /* The piece being read: its kind ("" between pieces; x is a box of no particular kind),
+         its words, its line breaks if it is code, whether it shows a picture, a heading's
+         level, and whether it counts even when it holds neither words nor a picture. */ -}}
+  {{- $open := "" -}}
+  {{- $words := 0 -}}
+  {{- $rows := 0 -}}
+  {{- $media := false -}}
+  {{- $level := 0 -}}
+  {{- $always := false -}}
+  {{- /* What a tag does to the piece being read: ends it, and starts one of the kind $next,
+         which is a heading of $deep or counts whatever it holds if $whole. */ -}}
+  {{- $ends := false -}}
+  {{- $next := "" -}}
+  {{- $deep := 0 -}}
+  {{- $whole := false -}}
+  {{- /* Each match is a paragraph with nothing in it but text (1: the text), or a tag (2: its
+         slash if it closes, 3: its name, 4: its attributes), or a run of text (5). The first
+         is the commonest piece there is, and matching it whole takes one step of the loop
+         where its two tags and its text would take three. */ -}}
+  {{- range findRESubmatch `<p(?:\s[^>]*)?>([^<]+)</p>|<(/?)([a-z][a-z0-9]*)([^>]*)>|([^<]+)` $body -}}
+    {{- $text := index . 5 -}}
+    {{- with index . 1 -}}
+      {{- /* Inside a box the paragraph is part of that box's piece. On its own it is a piece,
+             or the end of a paragraph left open before it. */ -}}
+      {{- $text = . -}}
+      {{- if eq $depth 0 -}}
+        {{- if not $open }}{{ $open = "p" }}{{ $words = 0 }}{{ $rows = 0 }}{{ $media = false }}{{ $level = 0 }}{{ $always = false }}{{ end -}}
+        {{- $ends = true -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if $text -}}
+      {{- if $open -}}
+        {{- $words = add $words (countwords $text) -}}
+        {{- if eq $open "c" }}{{ $rows = add $rows (strings.Count "\n" $text) }}{{ end -}}
+      {{- end -}}
+    {{- else -}}
+      {{- $role := index $roles (index . 3) -}}
+      {{- if eq $role "shown" -}}
+        {{- /* A picture inside a piece marks it; one on its own between pieces is a figure. */ -}}
+        {{- if not (index . 2) -}}
+          {{- $media = true -}}
+          {{- if not $open }}{{ $open = "f" }}{{ $words = 0 }}{{ $rows = 0 }}{{ $level = 0 }}{{ $always = true }}{{ $ends = true }}{{ end -}}
+        {{- end -}}
+      {{- else if eq $role "p" -}}
+        {{- /* A paragraph inside a box is part of that box's piece. */ -}}
+        {{- if eq $depth 0 -}}
+          {{- if index . 2 }}{{ $ends = eq $open "p" -}}
+          {{- else if not $open }}{{ $next = "p" }}{{ end -}}
+        {{- end -}}
+      {{- else if eq $role "box" -}}
+        {{- if index . 2 -}}
+          {{- if gt $depth 0 -}}
+            {{- $depth = sub $depth 1 -}}
+            {{- $ends = eq $depth 0 -}}
+          {{- end -}}
+        {{- else -}}
+          {{- if eq $depth 0 -}}
+            {{- /* A paragraph written around a box (a figure, an embedded post) is not one on
+                   the page: the browser closes it where the box starts. */ -}}
+            {{- $ends = eq $open "p" -}}
+            {{- $tag := index . 3 -}}
+            {{- $next = "x" -}}
+            {{- $heading := index $headings $tag -}}
+            {{- if $heading }}{{ $next = "h" }}{{ $deep = $heading -}}
+            {{- else if eq $tag "blockquote" }}{{ $next = "q" -}}
+            {{- else if in (slice "ul" "ol") $tag }}{{ $next = "l" -}}
+            {{- else if eq $tag "table" }}{{ $next = "t" -}}
+            {{- else if eq $tag "pre" }}{{ $next = "c" -}}
+            {{- else if in (slice "div" "figure") $tag -}}
+              {{- $classes := slice -}}
+              {{- with findRESubmatch `\sclass="([^"]*)"` (index . 4) 1 }}{{ $classes = split (index (index . 0) 1) " " }}{{ end -}}
+              {{- if eq $tag "figure" }}{{ $whole = true }}{{ $next = cond (in $classes "wc-codeblock") "c" "f" -}}
+              {{- else if or (in $classes "term") (in $classes "highlight") }}{{ $next = "c" -}}
+              {{- else if in $classes "twitter-tweet" }}{{ $next = "q" -}}
+              {{- else if or (in $classes "wc-comparison") (in $classes "wc-image-slider") }}{{ $next = "f" }}{{ end -}}
+            {{- end -}}
+          {{- end -}}
+          {{- $depth = add $depth 1 -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if $ends -}}
+      {{- /* A piece counts if it has words or shows a picture; a figure always counts. A box
+             of no particular kind (a callout, a set of tabs) reads as a paragraph if it has
+             words and as a figure if it has none. $room is the space a piece takes on the
+             page, in words' worth: the strokes are spaced along the line by it, and without
+             the script it is also the estimate of where the piece falls. */ -}}
+      {{- if or $words $media $always -}}
+        {{- $kind := $open -}}
+        {{- if eq $kind "x" }}{{ $kind = "p" }}{{ end -}}
+        {{- if and (eq $kind "p") (not $words) }}{{ $kind = "f" }}{{ end -}}
+        {{- $size := $words -}}
+        {{- $room := add $words 13 -}}
+        {{- if eq $kind "p" }}{{ if gt $words $longest }}{{ $longest = $words }}{{ end -}}
+        {{- else if eq $kind "q" }}{{ $room = add $words 26 -}}
+        {{- else if eq $kind "c" }}{{ $room = add (mul (add $rows 1) 8) 40 -}}
+        {{- else if eq $kind "t" }}{{ $room = add (mul $words 2) 40 -}}
+        {{- else if eq $kind "f" }}{{ $room = 170 -}}
+        {{- else if eq $kind "h" }}{{ $room = 35 }}{{ $size = $level }}{{ end -}}
+        {{- $kinds = $kinds | append $kind -}}
+        {{- $sizes = $sizes | append $size -}}
+        {{- $rooms = $rooms | append $room -}}
+        {{- $total = add $total $room -}}
+      {{- end -}}
+      {{- $open = "" -}}
+      {{- $ends = false -}}
+    {{- end -}}
+    {{- if $next -}}
+      {{- $open = $next }}{{ $words = 0 }}{{ $rows = 0 }}{{ $media = false }}{{ $level = $deep }}{{ $always = $whole -}}
+      {{- $next = "" }}{{ $deep = 0 }}{{ $whole = false -}}
+    {{- end -}}
+  {{- end -}}
+  {{- /* The shortest piece still gets a stroke three rows long. */ -}}
+  {{- $floor = 3 -}}
+  {{- /* The key: the character of each kind this post has, in its color, two to a row. The
+         gaps are no-break spaces, which survive the minifier. */ -}}
+  {{- $names := dict "p" "paragraph" "l" "list" "q" "quotation" "c" "code" "f" "figure" "t" "table" "h" "heading" -}}
+  {{- $here := slice -}}
+  {{- range slice "p" "l" "q" "c" "f" "t" "h" }}{{ if in $kinds . }}{{ $here = $here | append . }}{{ end }}{{ end -}}
+  {{- range $i, $kind := $here -}}
+    {{- $name := index $names $kind -}}
+    {{- if eq (mod $i 2) 0 }}{{ $name = replace (printf "%-11s" $name) " " " " }}{{ end -}}
+    {{- $key = printf `%s%s<span class="paint-mark" style="--c:var(--paint-%s)">%s</span>%s%s` $key (cond (and (gt $i 0) (eq (mod $i 2) 0)) "\n" "") (index $tones $kind | default "a") (index $glyphs $kind | htmlEscape) " " $name -}}
+  {{- end -}}
+  {{- with $key }}{{ $key = printf `<span class="paint-key">%s</span>` . }}{{ end -}}
+{{- else if .posts -}}
+  {{- /* Posts follow one another at even steps down a list, so each takes the same room. */ -}}
+  {{- $posts = .posts -}}
+  {{- range $posts -}}
+    {{- $sizes = $sizes | append .minutes -}}
+    {{- $rooms = $rooms | append 1 -}}
+  {{- end -}}
+  {{- $total = len $sizes -}}
+  {{- $largest = .longest -}}
+  {{- $legend = "1 stroke = 1 post\nsize = reading time" -}}
+{{- end -}}
+{{- $n := len $sizes -}}
+{{- if ge $n 1 -}}
+{{- /* What the frayed ends, the skipped bristles and a list's play are drawn from. Nothing in
+       the painting is random: every choice is a hash of the seed and the stroke's number. A
+       post's seed is its own source text, so the same words paint the same painting at any
+       address, under any title, in any build; everything else about its strokes comes from
+       its body too. A list's seed is its address, and its strokes follow the posts it shows. */ -}}
+{{- $seed := .seed -}}
+{{- /* The canvas is 26 columns by 40 rows. Every stroke is rows of one character, each row one
+       cell left of the one above, with bristle tracks that start and stop on different rows so
+       the ends fray. A stroke so made lies along the canvas's rising diagonals: a bristle is
+       one diagonal, and a cell's diagonal is its column plus its row.
+
+       No two characters ever share a cell. Each stroke is given diagonals of its own, in
+       reading order from the top left corner to the bottom right, and where a page has more
+       strokes than the canvas has diagonals, a few strokes share each diagonal end to end.
+
+       First, what each stroke asks for: $ws bristles wide and $lens rows long. $widths is the
+       same widths counted up, each .w with the .n strokes that ask for it, so the fit
+       below does not have to go through every stroke for every width it tries. */ -}}
+{{- $cols := 26 -}}
+{{- $foot := 39 -}}
+{{- $ws := slice -}}
+{{- $lens := slice -}}
+{{- $widths := slice -}}
+{{- /* How many headings a post has: the row its strokes make along the top edge of a narrow
+       window holds a cell for each (--h, used in paint.css). */ -}}
+{{- $marks := 0 -}}
+{{- if $largest -}}
+  {{- /* A list: the site's longest post earns the largest stroke, $wMax by $lenMax, which is
+         smaller the more posts there are. $unit is the cells of paint one minute earns. A
+         stroke's area is never less than the smallest that still reads as one, and it keeps
+         the same proportions at every size, about 2.6 rows to a bristle. */ -}}
+  {{- $wMax := 7 -}}
+  {{- $lenMax := 19 -}}
+  {{- if gt $n 4 }}{{ $wMax = 6 }}{{ $lenMax = 17 }}{{ end -}}
+  {{- if gt $n 8 }}{{ $wMax = 6 }}{{ $lenMax = 16 }}{{ end -}}
+  {{- if gt $n 14 }}{{ $wMax = 5 }}{{ $lenMax = 15 }}{{ end -}}
+  {{- if gt $n 24 }}{{ $wMax = 5 }}{{ $lenMax = 13 }}{{ end -}}
+  {{- if gt $n 40 }}{{ $wMax = 5 }}{{ $lenMax = 12 }}{{ end -}}
+  {{- if gt $n 64 }}{{ $wMax = 4 }}{{ $lenMax = 11 }}{{ end -}}
+  {{- $unit := div (float (mul $wMax $lenMax)) $largest -}}
+  {{- range $sizes -}}
+    {{- $area := math.Max (mul $wMin $floor) (mul $unit .) -}}
+    {{- $w := int (math.Min $wMax (math.Max $wMin (math.Round (math.Sqrt (div $area 2.6))))) -}}
+    {{- $ws = $ws | append $w -}}
+    {{- $lens = $lens | append (int (math.Min $lenMax (math.Max $floor (math.Round (div $area $w))))) -}}
+    {{- $widths = $widths | append (dict "w" $w "n" 1) -}}
+  {{- end -}}
+{{- else -}}
+  {{- /* A post: a stroke's length is its piece's length in words against the post's longest
+         paragraph, which gets the full 19 rows, and anything longer than that paragraph gets
+         them too. Its width depends only on how many pieces the post has. So the painting
+         swells where the writing runs long and thins where it is clipped. A figure has no
+         words: it is a dab four rows long. A heading is as many rows of # as its Markdown
+         marker has, four at most, and never more than two bristles wide. */ -}}
+  {{- $wide := 2 -}}
+  {{- if le $n 24 }}{{ $wide = 3 }}{{ end -}}
+  {{- if le $n 14 }}{{ $wide = 4 }}{{ end -}}
+  {{- if le $n 8 }}{{ $wide = 5 }}{{ end -}}
+  {{- if le $n 4 }}{{ $wide = 6 }}{{ end -}}
+  {{- $headings := 0 -}}
+  {{- $twice := mul 2 $longest -}}
+  {{- range $k, $kind := $kinds -}}
+    {{- $w := $wide -}}
+    {{- $len := 4 -}}
+    {{- if eq $kind "h" -}}
+      {{- $w = 2 -}}
+      {{- $len = index $sizes $k -}}
+      {{- if gt $len 4 }}{{ $len = 4 }}{{ end -}}
+      {{- $headings = add $headings 1 -}}
+    {{- else if ne $kind "f" -}}
+      {{- /* 19 * words / $longest, rounded, in whole numbers. */ -}}
+      {{- $len = div (add (mul 38 (index $sizes $k)) $longest) $twice -}}
+      {{- if lt $len $floor }}{{ $len = $floor }}{{ else if gt $len 19 }}{{ $len = 19 }}{{ end -}}
+    {{- end -}}
+    {{- $ws = $ws | append $w -}}
+    {{- $lens = $lens | append $len -}}
+  {{- end -}}
+  {{- $widths = slice (dict "w" 2 "n" $headings) (dict "w" $wide "n" (sub $n $headings)) -}}
+  {{- $marks = $headings -}}
+{{- end -}}
+{{- /* Then the fit. Diagonals 1 to 63 are in use: the two corners beyond them hold a cell
+       each. Strokes are as wide as they asked, with a clear diagonal between neighbors, if
+       that many diagonals exist; if not, every stroke gives up bristles, down to two. Past
+       that the gaps go, then the second bristle, and past that $lanes strokes share each
+       diagonal. Shared diagonals have to be long enough for a row of each stroke and a clear
+       row between, which the 2 * $lanes - 2 nearest each corner are not: 69 - 4 * $lanes are
+       left. $need is the diagonals the strokes take, gaps included. */ -}}
+{{- $most := 63 -}}
+{{- $gap := 1 -}}
+{{- $widest := 0 -}}
+{{- $need := 0 -}}
+{{- range slice (slice 7 1) (slice 6 1) (slice 5 1) (slice 4 1) (slice 3 1) (slice 2 1) (slice 2 0) (slice 1 0) -}}
+  {{- if not $widest -}}
+    {{- $limit := index . 0 -}}
+    {{- $asked := mul (index . 1) (sub $n 1) -}}
+    {{- range $widths }}{{ $asked = add $asked (mul .n (int (math.Min .w $limit))) }}{{ end -}}
+    {{- if le $asked $most }}{{ $widest = $limit }}{{ $gap = index . 1 }}{{ $need = $asked }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- $lanes := 1 -}}
+{{- if not $widest -}}
+  {{- $widest = 1 -}}
+  {{- $gap = 0 -}}
+  {{- $lanes = 0 -}}
+  {{- range seq 1 8 -}}
+    {{- if and (not $lanes) (le $n (mul . (sub 69 (mul 4 .)))) }}{{ $lanes = . }}{{ end -}}
+  {{- end -}}
+  {{- if not $lanes }}{{ $lanes = 8 }}{{ end -}}
+  {{- $most = sub 69 (mul 4 $lanes) -}}
+  {{- $need = int (math.Ceil (div (float $n) $lanes)) -}}
+{{- end -}}
+{{- /* They are spread over $reach diagonals centered on the canvas's middle one, never fewer
+       than the 51 a line from column 4, row 3 to column 21, row 36 crosses, so a short page
+       is not bunched up. $first is the first of them and $end the one after the last. */ -}}
+{{- $reach := int (math.Min $most (math.Max 51 $need)) -}}
+{{- $first := sub 32 (div $reach 2) -}}
+{{- $end := add $first $reach -}}
+{{- /* A stroke goes as far along them as its piece begins down the page, the last stroke at
+       the far end: $span is the room before the last piece, twice over, so the division
+       below rounds to the nearest diagonal in whole numbers. A lone stroke goes in the middle. */ -}}
+{{- $span := mul 2 (sub $total (index $rooms (sub $n 1))) -}}
+{{- $only := eq $n 1 -}}
+{{- /* How near the strokes come to the canvas's top left corner: the least column plus row of
+       any character, which is the first stroke's first diagonal, since every stroke's first
+       bristle has ink. The stroke behind the page's title (partials/paint_title.html) runs
+       into that corner and stops one cell short of them. */ -}}
+{{- $near := 99 -}}
+<div class="paint" aria-hidden="true">
+  <div class="paint-wide"{{ with $marks }} style="{{ printf "--h:%d" . | safeCSS }}"{{ end }}>
+    <span class="paint-legend">{{ $key | safeHTML }}{{ $legend }}<span class="paint-peek"></span></span>
+    {{- /* $before is the room taken by the pieces already drawn, and $begin that as a share
+           of the page. $free is the next diagonal not yet taken and $left the diagonals
+           still owed to the strokes to come. $s, $w, $y and $each belong to the diagonals
+           being filled: where they start, how many there are, the next row free on them,
+           and the most rows one stroke may take there. */ -}}
+    {{- $before := 0 -}}
+    {{- $begin := 0.0 -}}
+    {{- $free := $first -}}
+    {{- $left := $need -}}
+    {{- $s := 0 -}}
+    {{- $w := 1 -}}
+    {{- $y := 0 -}}
+    {{- $each := 1 -}}
+    {{- range $k, $room := $rooms -}}
+      {{- $kind := "p" -}}
+      {{- if $kinds }}{{ $kind = index $kinds $k }}{{ end -}}
+      {{- $lane := mod $k $lanes -}}
+      {{- if not $lane -}}
+        {{- $w = 1 -}}
+        {{- if eq $lanes 1 -}}
+          {{- $w = index $ws $k -}}
+          {{- if gt $w $widest }}{{ $w = $widest }}{{ end -}}
+        {{- end -}}
+        {{- /* The stroke's place down the page picks its diagonal, moved along where the
+               strokes before it have taken that one, and held back so those after it fit. */ -}}
+        {{- $across := sub $reach $w -}}
+        {{- if $only }}{{ $s = add $first (div (add $across 1) 2) -}}
+        {{- else }}{{ $s = add $first (div (add (mul 2 $before $across) (div $span 2)) $span) }}{{ end -}}
+        {{- $held := sub $end $left -}}
+        {{- if gt $s $held }}{{ $s = $held }}{{ end -}}
+        {{- if lt $s $free }}{{ $s = $free }}{{ end -}}
+        {{- $free = add $s $w $gap -}}
+        {{- $left = sub $left $w $gap -}}
+        {{- if not $k }}{{ $near = $s }}{{ end -}}
+        {{- /* The rows these diagonals cross inside the canvas, $lo to $hi, shared out among
+               the strokes on them with a clear row between one and the next. */ -}}
+        {{- $lo := sub (add $s $w) $cols -}}
+        {{- if lt $lo 0 }}{{ $lo = 0 }}{{ end -}}
+        {{- $hi := $s -}}
+        {{- if gt $hi $foot }}{{ $hi = $foot }}{{ end -}}
+        {{- $each = div (sub (add $hi 2) $lo $lanes) $lanes -}}
+        {{- if lt $each 1 }}{{ $each = 1 }}{{ end -}}
+        {{- $taken := -1 -}}
+        {{- range first $lanes (after $k $lens) -}}
+          {{- $taken = add $taken 1 (cond (gt . $each) $each .) -}}
+        {{- end -}}
+        {{- /* Their middle sits where the diagonal meets the line from column 4, row 3 to
+               column 21, row 36, or as near it as the canvas allows: row 3 + 33 * (the
+               diagonals' middle - 7) / 50. It is worked out in thousandths of a row, so in
+               whole numbers, and $play is what is added before rounding down: half a row
+               to round to the nearest on a post, and on a list a hash, for up to four rows
+               of play either way along the diagonals. */ -}}
+        {{- $play := 4000 -}}
+        {{- if $largest }}{{ $play = mul 8 (mod (hash.FNV32a (printf "%s|%d|j" $seed $k)) 1000) }}{{ end -}}
+        {{- $y = div (add (mul 330 (sub (add $s $s $w) 15)) (mul -500 $taken) $play) 1000 -}}
+        {{- $last := sub (add $hi 1) $taken -}}
+        {{- if gt $y $last }}{{ $y = $last }}{{ end -}}
+        {{- if lt $y $lo }}{{ $y = $lo }}{{ end -}}
+      {{- end -}}
+      {{- $len := index $lens $k -}}
+      {{- if gt $len $each }}{{ $len = $each }}{{ end -}}
+      {{- /* How much of a bristle's length its frayed tail and top can take. A length is only
+             legible if the ends are nearly square, so a post's strokes fray little, and a
+             stroke one bristle wide or a heading not at all. Those plain strokes have no
+             skipped cells either and take no seed, so the site has one of each shape and
+             types it once. A frayed stroke is seeded by the post's text and its number on a
+             post, and on a list by the path of the post it stands for. */ -}}
+      {{- $tail := 0.0 -}}
+      {{- $top := 0.0 -}}
+      {{- $from := "" -}}
+      {{- if and (gt $w 1) (ne $kind "h") -}}
+        {{- if $largest }}{{ $tail = 0.5 }}{{ $top = 0.2 }}{{ $from = (index $posts $k).seed -}}
+        {{- else }}{{ $tail = 0.2 }}{{ $top = 0.1 }}{{ $from = printf "%s|%d" $seed $k }}{{ end -}}
+      {{- end -}}
+      {{- $glyph := index $glyphs $kind -}}
+      {{- $text := partialCached "paint_stroke.html" (dict "seed" $from "w" $w "len" $len "glyph" $glyph "tail" $tail "top" $top) $from $w $len $glyph $tail $top -}}
+      {{- /* Every kind but prose has a color of its own. Words the author wrote are blue, in
+             two blues so a stroke can be told from the one beside it: turn about on a post,
+             where they touch, and by chance on a list. */ -}}
+      {{- $tone := index $tones $kind -}}
+      {{- if not $tone -}}
+        {{- $tone = "a" -}}
+        {{- if $kinds }}{{ if mod (add (div $k $lanes) $lane) 2 }}{{ $tone = "b" }}{{ end -}}
+        {{- else if lt (mod (hash.FNV32a (printf "%s|%d|c" $seed $k)) 100) 45 }}{{ $tone = "b" }}{{ end -}}
+      {{- end -}}
+      {{- /* The piece ends where the next begins. */ -}}
+      {{- $before = add $before $room -}}
+      {{- $ends := div (float $before) $total }}
+    {{- /* --y is the stroke's top row and --x the column of its bottom row: the top row is
+           $len - 1 cells right of it. */}}
+    <pre class="stroke" style="{{ printf "--p:%.4f;--q:%.4f;--y:%d;--x:%d;--c:var(--paint-%s)" $begin $ends $y (sub (add $s 1) $y $len) $tone | safeCSS }}"{{ if $kinds }} data-kind="{{ $kind }}"{{ end }}{{ if $posts }}{{ with index $posts $k }} data-post="{{ .link }}" data-title="{{ .title }}"{{ end }}{{ end }}>{{ $text }}</pre>
+      {{- $begin = $ends -}}
+      {{- $y = add $y $len 1 -}}
+    {{- end }}
+  </div>
+  <div class="paint-edge" data-near="{{ $near }}"></div>
+</div>
+{{- end -}}

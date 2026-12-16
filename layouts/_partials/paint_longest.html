@@ -1,0 +1,18 @@
+{{- /* The reading time of the site's longest post, which earns the largest stroke on a list's
+       painting (partials/paint.html). Every list page asks for it, so it is worked out once
+       (partialCached) and not once a page.
+
+       A reading time comes from a post's rendered text, and asking every post for one here
+       would render the whole site in a single thread while every list page waits for the
+       answer. So the longest post is taken to be the one with the longest source, which is
+       known without rendering anything, and only that post's reading time is read. A post
+       that reads longer than it, if there ever is one, is drawn at the largest size too. */ -}}
+{{- $most := 0 -}}
+{{- $post := false -}}
+{{- range site.RegularPages -}}
+  {{- $size := len .RawContent -}}
+  {{- if gt $size $most }}{{ $most = $size }}{{ $post = . }}{{ end -}}
+{{- end -}}
+{{- $longest := 1 -}}
+{{- with $post }}{{ $longest = math.Max 1 .ReadingTime }}{{ end -}}
+{{- return $longest -}}

@@ -1,8 +1,11 @@
 {{- if and (eq .Section "post") (eq site.Params.enablePostCTA true) (ne .Params.disablePostCTA true) -}}
   {{- with site.Params.postCTA | default "" | strings.TrimSpace -}}
     {{- with $.RenderString (dict "display" "block") . -}}
-<aside class="post-cta md-content" aria-label="From the author">
-  {{ . }}
+{{- /* The one window on the page whose border is painted: slashes in place of dashes and bars. */}}
+<aside class="post-cta term term--slashed md-content" aria-label="From the author">
+  <div class="term-top" aria-hidden="true"><span class="term-fill"></span></div>
+  <div class="post-cta__body">{{ . }}</div>
+  <div class="term-bottom" aria-hidden="true"></div>
 </aside>
     {{- end -}}
   {{- end -}}

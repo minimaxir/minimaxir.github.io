@@ -1,8 +1,6 @@
 /* A no-script light table. Without these rules (including RSS), both figures remain readable. */
 .post-content .wc-comparison {
   margin: 32px 0;
-  padding-top: 16px;
-  border-top: 2px solid var(--wc-blue);
   min-width: 0;
 }
 .post-content .wc-comparison__title { margin: 0 0 12px; font-size: 1.1em; }
@@ -27,31 +25,47 @@
   .post-content .wc-comparison__images { grid-template-columns: minmax(0, 1fr); }
 }
 @supports (grid-template-rows: subgrid) and selector(:has(*)) {
+  /* The view picker is a row of terminal radio buttons: ( ) Split, (*) Pair. The native input
+     stays, stretched invisibly over its label, so arrow keys and the form still work. */
   .post-content .wc-comparison__controls {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
-    margin: 0 0 16px;
+    gap: 0 3ch;
+    margin: 0 0 12px;
     padding: 0;
     border: 0;
     min-width: 0;
   }
-  .post-content .wc-comparison__controls legend { padding: 0; margin-bottom: 6px; color: var(--secondary); font-size: 13px; }
+  .post-content .wc-comparison__controls legend { padding: 0; margin-bottom: 2px; color: var(--secondary); font-size: 13px; }
   .post-content .wc-comparison__controls label {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 7px;
+    gap: 1ch;
     min-height: 44px;
-    padding: 8px 12px;
-    border: 1px solid var(--border);
     color: var(--primary);
-    background: var(--entry);
-    font-size: 15px;
+    font: 400 var(--term-size) / var(--term-lh) var(--wc-code-font);
+    font-variant-ligatures: none;
+    white-space: nowrap;
     cursor: pointer;
   }
-  .post-content .wc-comparison__controls label:is(:hover, :focus-within) { border-color: var(--wc-blue); }
-  .post-content .wc-comparison__controls label:has(:checked) { border-color: var(--wc-blue); background: var(--wc-blue-soft); font-weight: 600; }
-  .post-content .wc-comparison__controls input { margin: 0; accent-color: var(--wc-blue); }
+  .post-content .wc-comparison__controls label::before { content: "( )"; content: "( )" / ""; white-space: pre; }
+  .post-content .wc-comparison__controls label:has(:checked) { font-weight: 700; }
+  .post-content .wc-comparison__controls label:has(:checked)::before { content: "(*)"; content: "(*)" / ""; }
+  .post-content .wc-comparison__controls label:hover {
+    color: var(--wc-ink);
+    background: linear-gradient(var(--wc-orange), var(--wc-orange)) center / 100% var(--term-lh) no-repeat;
+  }
+  .post-content .wc-comparison__controls label:has(:focus-visible) { outline: 3px solid var(--primary); outline-offset: 2px; }
+  .post-content .wc-comparison__controls input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
 
   /* Both figures share image and caption rows; captions never get clipped with the images. */
   .post-content .wc-comparison:has(> .wc-comparison__controls input:is([value="split"], [value="weave"]):checked) > .wc-comparison__images {

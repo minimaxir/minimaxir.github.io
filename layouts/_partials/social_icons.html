@@ -1,0 +1,7 @@
+{{- /* Replaces PaperMod's icon row: the same links from site.Params.socialIcons, as typed
+       controls named by the service, so the page has one kind of control and no icon set. */ -}}
+<ul class="social-icons">
+    {{- range site.Params.socialIcons }}
+    <li><a href="{{ trim .url " " | safeURL }}" target="_blank" rel="noopener noreferrer me">{{ (.title | default .name) | lower }}</a></li>
+    {{- end }}
+</ul>

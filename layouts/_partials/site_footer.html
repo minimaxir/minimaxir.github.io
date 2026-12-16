@@ -1,0 +1,25 @@
+{{- /* The site's footer: whose words these are and what the site is built with, as two short
+       labelled rows under a dashed rule. They are set like the rows of tags and share links at
+       the end of a post, and each is kept to a line, as a program's output is.
+
+       It stands in for PaperMod's own footer, which config.yml turns off with hideFooter, because
+       that footer's credit line cannot be reworded from outside the theme. PaperMod's footer
+       partial still runs after this one, for its scripts and the back-to-top link. The credit to
+       Hugo and PaperMod stays, as PaperMod asks; site.Params.footer.text follows it in parentheses.
+
+       site.Copyright is also the feed's copyright line, so it keeps its leading word there and
+       loses it here, where the label says it. */ -}}
+<footer class="footer">
+  <dl class="footer__rows">
+    {{- with site.Copyright }}
+    <div class="footer__row">
+      <dt>Copyright</dt>
+      <dd>{{ . | strings.TrimPrefix "Copyright " | markdownify }}</dd>
+    </div>
+    {{- end }}
+    <div class="footer__row">
+      <dt>Built with</dt>
+      <dd><a href="https://gohugo.io/" rel="noopener">Hugo</a> and <a href="https://github.com/adityatelange/hugo-PaperMod/" rel="noopener">PaperMod</a>{{ with site.Params.footer.text }} ({{ . | markdownify }}){{ end }}</dd>
+    </div>
+  </dl>
+</footer>

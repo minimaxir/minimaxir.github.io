@@ -1,21 +1,53 @@
-/* Repository-owned adaptation of documentation design.
-   Keep PaperMod's markup, navigation, search, and theme persistence intact. */
+/* The site's theme, layered on PaperMod without editing it: PaperMod's markup, search, and theme
+   persistence stay as they are, and this file plus the partials in layouts/ restyle them.
 
+   The page is a terminal session set in front of a painted canvas. Chrome is typed, not drawn:
+   borders are rows of - and |, controls are [ bracketed ], headings keep their ## and quotes
+   their >. The paint (see paint.css) is typed too: brush slashes are slashes. It is the only loud
+   thing on the page, and it is a meter: it fills in as the page is read. */
+
+/* ========================================
+   Tokens
+   ======================================== */
 :root {
+  /* The four accents each have one job outside the paint. Red marks structure (heading markers).
+     Blue is a link. Orange is whatever is under the pointer. Teal is quoted or successful. */
   --wc-red: #e63946;
   --wc-orange: #f4a261;
   --wc-teal: #2a9d8f;
   --wc-blue: #457b9d;
-  --brand-red: var(--wc-red);
-  --brand-orange: var(--wc-orange);
-  --brand-teal: var(--wc-teal);
-  --brand-blue: var(--wc-blue);
-  --wc-text-font: "Archivo", sans-serif;
-  --wc-code-font: "JetBrains Mono", monospace;
-  --wc-section: var(--wc-red);
+  /* Text set on an orange fill, in both themes. */
+  --wc-ink: #191919;
+  /* Red and teal leaned toward the text color until they hold 4.5:1 as small text. */
+  --wc-red-text: color-mix(in srgb, var(--wc-red) 80%, var(--primary));
+  --wc-teal-text: color-mix(in srgb, var(--wc-teal) 72%, var(--primary));
   --wc-link: #34617d;
-  --wc-border: #191919;
   --wc-blue-soft: #dde7ef;
+  --wc-border: #191919;
+  /* The dashes and bars of text-drawn borders. */
+  --wc-rule: #767d86;
+
+  /* IBM Plex Sans for reading: proportional, but it keeps a typewriter's habits (digits all one
+     width, a capital I with serifs, squared terminals), so prose and the typed chrome read as one
+     hand. Space Mono, bold only, for titles: a typewriter face with enough oddity to carry a
+     headline. JetBrains Mono for code and for every piece of chrome, so a code block's border sits
+     on the same character grid as the code inside it. */
+  --wc-text-font: "IBM Plex Sans", system-ui, sans-serif;
+  --wc-title-font: "Space Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --wc-code-font: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* One character cell for all chrome. */
+  --term-size: 15px;
+  --term-lh: calc(var(--term-size) * 1.2);
+  /* JetBrains Mono's advance is 0.6em: one cell's width, for boxes not set in it. */
+  --term-ch: calc(var(--term-size) * 0.6);
+
+  /* Borders are text: a rule shows as many of these characters as fit its box. */
+  --wc-dashes: "------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------";
+  --wc-bars: "|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A|\A";
+  --wc-quotes: ">\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A>\A";
+  --wc-slashes: "////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////";
+  --wc-slash-bars: "//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A//\A";
+
   --theme: #fff;
   --entry: #fff;
   --primary: #1a1a1a;
@@ -24,7 +56,8 @@
   --tertiary: #cbd0d5;
   --border: #cbd0d5;
   --code-bg: #eef0f2;
-  --code-block-bg: #eef0f2;
+  /* Code blocks are framed, not filled. */
+  --code-block-bg: transparent;
   --main-width: 780px;
   --nav-width: 1080px;
   --content-gap: 24px;
@@ -40,113 +73,478 @@
   --tertiary: #565e6c;
   --border: #565e6c;
   --code-bg: #31353f;
-  --code-block-bg: #31353f;
+  --code-block-bg: transparent;
   --wc-link: #a4c9df;
   --wc-border: #969da9;
   --wc-blue-soft: #334650;
+  --wc-rule: #8a92a0;
 }
 
+/* ========================================
+   Base
+   ======================================== */
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scroll-padding-top: 24px;
 }
-body { font-family: var(--wc-text-font); font-size: 18px; line-height: 1.7; font-kerning: normal; }
-code, pre, kbd, samp { font-family: var(--wc-code-font); }
-body.list { background: var(--theme); }
-h1, h2, h3, h4, h5, h6, .header, .not-found, .pagination, .post-tags {
+
+body {
   font-family: var(--wc-text-font);
-  font-weight: 700;
+  font-size: 18px;
+  line-height: 1.7;
+  font-kerning: normal;
 }
-h1, h2, h3, h4, h5, h6 { letter-spacing: -0.025em; line-height: 1.2; }
+
+body.list { background: var(--theme); }
+
+/* A ligature would join two cells of a border, and would redraw the code a reader is copying. */
+code, pre, kbd, samp {
+  font-family: var(--wc-code-font);
+  font-variant-ligatures: none;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--wc-title-font);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+p, li, figcaption { text-wrap: pretty; }
+
+::selection {
+  background: var(--wc-orange);
+  color: var(--wc-ink);
+}
+
+/* Safari also paints the selection color into the gaps beside and between the blocks a selection
+   crosses, and takes that color from each containing block's own ::selection. The structural boxes
+   of a code window hold no text of their own, so theirs is clear: only the code is highlighted,
+   as in other browsers, and not the padding around it or the title row above it. */
+.post-content .term--code::selection,
+.post-content .term--code :is(.term-top, .term-bottom, .highlight, pre.chroma, pre.chroma > code:has(> .line), .line)::selection {
+  background: transparent;
+}
+
 :is(a, button, input, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
   outline: 3px solid var(--primary);
   outline-offset: 3px;
 }
+
 /* This is a programmatic skip-link target, not an interactive control. */
 .main[tabindex="-1"]:focus { outline: none; }
 
-/* The skip control is the first tab stop and stays clear of the header. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The skip control is the first tab stop. Focused, it is a bar across the top of the page. */
 .skip-link {
   position: absolute;
-  inset-inline-start: 12px;
-  top: 8px;
+  inset-inline: 0;
+  top: 0;
   z-index: 100;
-  padding: 10px 16px;
+  padding: 10px var(--gap);
   min-height: 44px;
-  color: var(--primary);
-  background: var(--theme);
-  border: 2px solid var(--wc-border);
+  text-align: center;
+  color: var(--theme);
+  background: var(--primary);
+  font: 700 var(--term-size) / 24px var(--wc-code-font);
   clip-path: inset(50%);
 }
+
 .skip-link:focus { clip-path: none; }
 
-.header { border-bottom: 3px solid var(--wc-red); background: var(--theme); }
-.header-nav { align-items: center; }
-.menu { gap: 24px; }
-.menu a { min-height: 44px; }
-.menu a:hover { color: var(--wc-link); }
-.menu .active { text-decoration-color: var(--wc-teal); text-decoration-thickness: 3px; }
+/* ========================================
+   Text-drawn borders
+   ======================================== */
+
+/* Two kinds of border. A separator is a row of dashes, optionally titled: --[ Title ]--------.
+   A window has corners: +--[ Title ]-----+ over a column of bars down each side. Both show as
+   many dashes as fit their box. */
+.rule,
+.term-top,
+.term-bottom {
+  display: flex;
+  height: var(--term-lh);
+  overflow: hidden;
+  color: var(--wc-rule);
+  font: 400 var(--term-size) / var(--term-lh) var(--wc-code-font);
+  font-variant-ligatures: none;
+  white-space: pre;
+}
+
+.rule:empty::before { content: var(--wc-dashes); flex: 1 1 0; min-width: 0; overflow: hidden; }
+.rule-cap::before { content: "--[ "; }
+.rule-fill--titled::before { content: " ]" var(--wc-dashes); }
+
+.term-top::after,
+.term-bottom::after {
+  content: "+";
+  content: "+" / "";
+}
+
+.rule-fill,
+.term-fill,
+.term-bottom::before {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.term-fill::before,
+.term-bottom::before { content: "+" var(--wc-dashes); }
+.term-fill--titled::before { content: " ]" var(--wc-dashes); }
+.term-cap::before { content: "+--[ "; }
+/* A code block's language is written by CSS from an attribute: see partials/codeframe.html. */
+.term-title[data-title]::before { content: attr(data-title); }
+
+.term-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  /* A caption, set lighter than a control: bold brackets are reserved for things that act. */
+  color: var(--secondary);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A separator drawn by a pseudo-element, where the markup is PaperMod's or the author's. */
+.md-content hr,
+.article-bottom::before,
+.footer::before,
+.post-content .wc-card::before,
+.post-content .wc-revision::before,
+.shortcode-tabs > .shortcode-tabs__panel::before {
+  display: block;
+  height: var(--term-lh);
+  overflow: hidden;
+  color: var(--wc-rule);
+  font: 400 var(--term-size) / var(--term-lh) var(--wc-code-font);
+  font-variant-ligatures: none;
+  text-align: start;
+  white-space: nowrap;
+}
+
+.md-content hr::before,
+.article-bottom::before,
+.footer::before,
+.post-content .wc-card::before,
+.post-content .wc-revision::before,
+.shortcode-tabs > .shortcode-tabs__panel::before {
+  content: var(--wc-dashes); content: var(--wc-dashes) / "";
+}
+
+/* A window: the two rules above, joined by a column of bars down each side. --term-top-h is the
+   height of the title row, which is taller than one line where the title is a control. */
+.term {
+  --term-top-h: var(--term-lh);
+  position: relative;
+  min-width: 0;
+  /* A whole number of cells wide, so what is measured from the right edge (the copy control, the
+     closing corner) lands on the same grid as the dashes counted from the left. */
+  width: round(down, 100%, var(--term-ch));
+}
+
+.term::before,
+.term::after {
+  content: var(--wc-bars); content: var(--wc-bars) / "";
+  position: absolute;
+  top: calc((var(--term-top-h) + var(--term-lh)) / 2);
+  bottom: var(--term-lh);
+  width: 1ch;
+  overflow: hidden;
+  color: var(--wc-rule);
+  font: 400 var(--term-size) / var(--term-lh) var(--wc-code-font);
+  white-space: pre;
+  pointer-events: none;
+}
+
+.term::before { left: 0; }
+.term::after { right: 0; }
+
+/* The painted block: a slab of the pointer's orange with a row of slashes fraying out of its top
+   and bottom edges, like one broad brush stroke across the column. Orange is what is "under the
+   pointer" everywhere else, so this is the one thing on the page that is always selected. Used
+   once, for the author's closing note. */
+.term--slashed {
+  --wc-dashes: var(--wc-slashes);
+  width: auto;
+  color: var(--wc-ink);
+}
+
+.term--slashed::before,
+.term--slashed::after { content: none; }
+
+.term--slashed > .term-top,
+.term--slashed > .term-bottom {
+  height: 0.72em;
+  color: var(--wc-orange);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 0.72;
+}
+
+/* Each row is cut at the slashes' waist and butted against the slab, so only the tips show. */
+.term--slashed > .term-top { align-items: flex-start; }
+.term--slashed > .term-bottom { align-items: flex-end; }
+.term--slashed > .term-top .term-fill::before,
+.term--slashed > .term-bottom::before { content: var(--wc-dashes); }
+.term--slashed > .term-top::after,
+.term--slashed > .term-bottom::after { content: none; }
+
+/* Controls: [ Label ]. The fill behind one is a single text line tall however tall its hit area
+   is: ink while it is the current choice, orange under the pointer. */
+.menu a > span,
+.pagination a,
+.post-tags a,
+.terms-tags a,
+.copy-code,
+.shortcode-tabs > .shortcode-tabs__list > .shortcode-tabs__button,
+.social-icons a,
+.share-buttons a,
+.page-header .page-feed,
+.post-content a.wc-button {
+  --fill: transparent;
+  color: var(--primary);
+  background: linear-gradient(var(--fill), var(--fill)) center / 100% var(--term-lh) no-repeat;
+  font: 700 var(--term-size) / var(--term-lh) var(--wc-code-font);
+  font-variant-ligatures: none;
+  white-space: pre;
+}
+
+.menu a > span::before,
+.pagination a::before,
+.post-tags a::before,
+.terms-tags a::before,
+.copy-code::before,
+.shortcode-tabs > .shortcode-tabs__list > .shortcode-tabs__button::before,
+.social-icons a::before,
+.share-buttons a::before,
+.page-header .page-feed::before,
+.post-content a.wc-button::before {
+  content: "[ ";
+  content: "[ " / "";
+}
+
+.menu a > span::after,
+.pagination a::after,
+.post-tags a::after,
+.terms-tags a::after,
+.copy-code::after,
+.shortcode-tabs > .shortcode-tabs__list > .shortcode-tabs__button::after,
+.social-icons a::after,
+.share-buttons a::after,
+.page-header .page-feed::after,
+.post-content a.wc-button::after {
+  content: " ]";
+  content: " ]" / "";
+}
+
+.menu a[aria-current="page"] > span,
+.shortcode-tabs > .shortcode-tabs__list > .shortcode-tabs__button[aria-selected="true"] {
+  --fill: var(--primary);
+  color: var(--theme);
+}
+
+/* Orange means "under the pointer", so it is drawn only where a pointer can hover. A touch screen
+   leaves :hover on the last thing tapped, which would paint a tab that was just chosen orange
+   instead of selected. Every hover rule in the theme is gated the same way. */
+@media (hover: hover) {
+  .menu a:hover > span,
+  .pagination a:hover,
+  .post-tags a:hover,
+  .terms-tags a:hover,
+  .copy-code:hover,
+  .shortcode-tabs > .shortcode-tabs__list > .shortcode-tabs__button:hover,
+  .social-icons a:hover,
+  .share-buttons a:hover,
+  .page-header .page-feed:hover,
+  .post-content a.wc-button:hover {
+    --fill: var(--wc-orange);
+    color: var(--wc-ink);
+  }
+}
+
+/* ========================================
+   Header
+   ======================================== */
+.header { background: var(--theme); }
+
+.header-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  column-gap: 3ch;
+  max-width: calc(var(--nav-width) + var(--gap) * 2);
+  margin: auto;
+  padding: 10px var(--gap) 4px;
+  line-height: 1.2;
+}
+
+.header-nav .logo {
+  display: block;
+  margin-inline-end: auto;
+  padding-block: 9px;
+  font: 700 22px / 26px var(--wc-title-font);
+  letter-spacing: -0.02em;
+}
+
+@media (hover: hover) {
+  .header-nav .logo:hover {
+    color: var(--wc-ink);
+    background: linear-gradient(var(--wc-orange), var(--wc-orange)) center / 100% 26px no-repeat;
+  }
+}
+
+.menu {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 2ch;
+  overflow: visible;
+  list-style: none;
+  font: 700 var(--term-size) / var(--term-lh) var(--wc-code-font);
+  white-space: nowrap;
+}
+
+.header-nav .menu a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: inherit;
+}
+
+/* The theme switch: [ ] Dark, checked when the dark theme is on. */
 .theme-toggle {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  flex: 0 0 48px;
-  width: 48px;
-  height: 48px;
-  padding: 6px;
-  border: 0;
-  background: transparent;
+  column-gap: 1ch;
+  min-height: 44px;
+  padding: 0;
+  color: var(--primary);
+  font: 400 var(--term-size) / var(--term-lh) var(--wc-code-font);
+  font-variant-ligatures: none;
+  white-space: nowrap;
 }
-.theme-toggle:hover { background: var(--wc-blue-soft); }
-.theme-toggle .theme-icon { width: 36px; height: 36px; fill: none; }
-.theme-icon .theme-sun, .theme-icon .theme-moon { display: none; }
-:root:not([data-theme="dark"]) .theme-icon .theme-sun,
-[data-theme="dark"] .theme-icon .theme-moon { display: inline; }
-.main { padding-top: 32px; padding-bottom: 48px; }
-.post-header, .page-header { margin: 16px 0 32px; }
-.post-title, .page-header h1 { font-size: clamp(2rem, 4.5vw, 2.75rem); }
+
+.theme-toggle__mark { font-weight: 700; }
+.theme-toggle__mark::before { content: "[ ]"; }
+[data-theme="dark"] .theme-toggle__mark::before { content: "[x]"; }
+
+@media (hover: hover) {
+  .theme-toggle:hover .theme-toggle__mark {
+    color: var(--wc-ink);
+    background: var(--wc-orange);
+  }
+}
+
+.header > .rule {
+  max-width: calc(var(--nav-width) + var(--gap) * 2);
+  margin: 0 auto;
+  padding-inline: var(--gap);
+}
+
+/* ========================================
+   Page frame
+   ======================================== */
+.main {
+  padding-top: 8px;
+  padding-bottom: 48px;
+}
+
+/* Room for the tally of strokes that narrow screens show above the page (see paint.css). */
+
+.post-header,
+.page-header {
+  margin: 16px 0 32px;
+}
+
+.post-title,
+.page-header h1 {
+  font-size: clamp(1.75rem, 1.15rem + 2.5vw, 2.5rem);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
 .post-title { display: block; }
-.post-title::after, .page-header h1::after {
-  content: "";
-  display: block;
-  width: 180px;
-  height: 6px;
-  margin-top: 24px;
-  background: var(--wc-teal);
-  box-sizing: content-box;
-}
+.page-header h1 svg { display: inline; }
 .breadcrumbs { margin-bottom: 16px; }
-.post-meta { margin-top: 20px; }
-.post-description { color: var(--secondary); }
-.post-content { margin: 32px 0 48px; }
-.post-content h2 {
-  margin: 48px 0 24px;
-  padding-top: 16px;
-  border-top: 4px solid var(--wc-section);
-  font-size: clamp(1.65rem, 3.5vw, 2rem);
+.post-description { margin-top: 16px; color: var(--secondary); }
+
+.post-meta {
+  margin-top: 20px;
+  color: var(--secondary);
+  font: 400 14px / 1.5 var(--wc-code-font);
 }
-/* Count headings, not intervening paragraphs, figures, or code blocks. */
-.post-content h2:nth-of-type(4n + 2) { --wc-section: var(--wc-blue); }
-.post-content h2:nth-of-type(4n + 3) { --wc-section: var(--wc-teal); }
-.post-content h2:nth-of-type(4n) { --wc-section: var(--wc-orange); }
-.post-content h3 { margin: 32px 0 16px; font-size: 1.5rem; }
-.post-content h4 { font-size: 1.2rem; }
+
+/* ========================================
+   Post body
+   ======================================== */
+.post-content { margin: 32px 0 48px; }
+
+.post-content h2 {
+  margin: 56px 0 20px;
+  font-size: clamp(1.375rem, 1.15rem + 1vw, 1.75rem);
+}
+
+.post-content h3 { margin: 40px 0 16px; font-size: 1.25rem; }
+.post-content h4 { margin: 32px 0 12px; font-size: 1.0625rem; }
 .post-content h5, .post-content h6 { font-size: 1rem; }
-.post-content :is(h1, h2, h3, h4, h5, h6) { position: relative; scroll-margin-top: 24px; }
-/* Keep the permalink keyboard-accessible without wrapping it onto another line. */
+
+.post-content :is(h1, h2, h3, h4, h5, h6) {
+  position: relative;
+  scroll-margin-top: 24px;
+}
+
+/* A heading keeps its Markdown marker, and the marker is the heading's permalink. It hangs in the
+   margin where there is one. The link's own text is one #; the rest come from the level. */
 .post-content.md-content :is(h1, h2, h3, h4, h5, h6) .anchor {
   position: absolute;
-  inset-inline-start: -0.75em;
-  margin-inline-start: 0;
-  display: inline-flex;
-  font-size: 0.65em;
-  line-height: 1.8;
-  opacity: 0;
+  top: 0;
+  inset-inline-end: 100%;
+  display: block;
+  margin: 0;
+  padding-inline-end: 1ch;
+  color: var(--wc-red);
+  font: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  -webkit-user-select: none; user-select: none;
 }
-.post-content.md-content :is(h1, h2, h3, h4, h5, h6) .anchor:focus-visible { opacity: 1; outline-offset: 0; }
-.post-content.md-content :is(h1, h2, h3, h4, h5, h6):hover .anchor { opacity: 1; }
-.post-content a:not(.anchor), .home-info .entry-content a {
+
+.post-content.md-content :is(h5, h6) .anchor { color: var(--wc-red-text); }
+.post-content.md-content h2 .anchor::before { content: "#"; content: "#" / ""; }
+.post-content.md-content h3 .anchor::before { content: "##"; content: "##" / ""; }
+.post-content.md-content h4 .anchor::before { content: "###"; content: "###" / ""; }
+.post-content.md-content h5 .anchor::before { content: "####"; content: "####" / ""; }
+.post-content.md-content h6 .anchor::before { content: "#####"; content: "#####" / ""; }
+
+/* PaperMod sets the hover color with !important. */
+@media (hover: hover) {
+  .post-content.md-content :is(h1, h2, h3, h4, h5, h6) .anchor:hover {
+    color: var(--wc-ink) !important;
+    background: var(--wc-orange);
+    background-clip: content-box;
+  }
+}
+
+.post-content.md-content :is(h1, h2, h3, h4, h5, h6) .anchor:focus-visible { outline-offset: 0; }
+
+.post-content a:not(.anchor, .wc-button),
+.home-info .entry-content a,
+.not-found a {
   color: var(--wc-link);
   font-weight: 600;
   text-decoration: underline;
@@ -154,19 +552,84 @@ h1, h2, h3, h4, h5, h6 { letter-spacing: -0.025em; line-height: 1.2; }
   text-underline-offset: 3px;
   box-shadow: none;
 }
-.post-content a:not(.anchor):hover, .home-info .entry-content a:hover {
-  color: #191919;
-  background: var(--wc-orange);
+
+@media (hover: hover) {
+  .post-content a:not(.anchor, .wc-button):hover,
+  .home-info .entry-content a:hover,
+  .not-found a:hover {
+    color: var(--wc-ink);
+    background: var(--wc-orange);
+  }
 }
+
+/* Lists keep the dash they were typed with. */
+.md-content ul {
+  padding-inline-start: 2ch;
+  list-style-type: "- ";
+}
+
+.md-content ul > li::marker,
+.md-content ol > li::marker {
+  color: var(--secondary);
+  font-family: var(--wc-code-font);
+  font-size: 0.85em;
+}
+
+.md-content ol { padding-inline-start: 3ch; }
+
+/* A quotation is quoted the way mail and Markdown quote: a > at the start of every line. Its
+   words are in italics and a step quieter than the author's, because in the same upright face
+   a quotation read as more of the author's own prose. They stay in the body face: the code face
+   would pass a quotation off as a code block. */
 .post-content blockquote {
+  position: relative;
   margin: 24px 0;
-  padding: 16px 20px;
-  border-inline-start: 4px solid var(--wc-teal);
-  background: var(--entry);
+  padding: 0;
+  padding-inline-start: 3ch;
+  border: 0;
+  background: none;
+  color: var(--secondary);
+  font-style: italic;
 }
+
+/* What the quoted words stress stays stressed: italics inside italics turn upright. */
+.post-content blockquote :is(em, i, cite, dfn, var) { font-style: normal; }
+.post-content blockquote :is(em, i, cite, dfn, var) :is(em, i) { font-style: italic; }
+/* Code is not prose, quoted or not. */
+.post-content blockquote :is(code, pre, kbd) { font-style: normal; }
+
+/* Everything in a quotation keeps to its lines, so that each > stands at one: a blank line
+   between paragraphs and around a list, none between a list's items. */
+.post-content blockquote :is(p, ul, ol, dl, pre, blockquote):not(:last-child) { margin-bottom: 1lh; }
+.post-content blockquote :is(p, ul, ol, dl, pre, blockquote) { margin-top: 0; }
+.post-content blockquote li { margin-block: 0; }
+
+.post-content blockquote::before {
+  content: var(--wc-quotes); content: var(--wc-quotes) / "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  inset-inline-start: 0;
+  overflow: hidden;
+  color: var(--wc-teal-text);
+  font-family: var(--wc-code-font);
+  font-style: normal;
+  font-weight: 700;
+  white-space: pre;
+  -webkit-user-select: none; user-select: none;
+}
+
 .post-content blockquote > :last-child { margin-bottom: 0; }
+
+/* --- becomes a row of dashes. */
+.md-content hr {
+  margin: 40px 0;
+  border: 0;
+  background: none;
+}
+
 /* Only space top-level embeds: nested div margins break players and highlights. */
-.post-content > div:not(.highlight) { margin-bottom: var(--content-gap); }
+.post-content > div:not(.highlight, .term) { margin-bottom: var(--content-gap); }
 .post-content figure { margin: 32px 0; }
 .post-content figure img { margin: 0 auto; }
 .post-content img { height: auto; }
@@ -176,197 +639,685 @@ h1, h2, h3, h4, h5, h6 { letter-spacing: -0.025em; line-height: 1.2; }
 .post-content :is(audio, video) { width: 100%; max-width: 100%; }
 .post-content audio { min-height: 44px; margin-bottom: 0; }
 .post-content .video-figure video { display: block; height: auto; margin: 0 auto; border: 0; }
+
+/* Tables: no grid, and a row of dashes under each column heading, as in a Markdown table. */
 .post-content table:not(.lntable, .highlighttable, .highlight table, .gist table) {
   font-size: 16px;
 }
-.post-content table:not(.lntable, .highlighttable, .highlight table, .gist table) th {
-  padding: 12px 16px;
-  background: var(--code-bg);
-  border-bottom: 3px solid var(--wc-blue);
-}
-.post-content.md-content table:not(.lntable, .highlighttable, .highlight table, .gist table) td {
-  padding: 12px 16px;
-  vertical-align: top;
-}
+
 .md-content table:not(.lntable, .highlighttable, .highlight table, .gist table, .gist .highlight) {
   border: 0;
 }
-.post-content table:not(.lntable, .highlighttable, .highlight table, .gist table) tbody tr:hover {
-  background: var(--wc-blue-soft);
+
+.post-content.md-content table:not(.lntable, .highlighttable, .highlight table, .gist table) th {
+  position: relative;
+  padding: 8px 2ch calc(8px + var(--term-lh)) 0;
+  border: 0;
+  background: none;
+  vertical-align: bottom;
 }
-.post-content code { font-size: 0.85em; border-radius: 0; overflow-wrap: anywhere; }
-.post-content .highlight, .post-content > pre {
-  margin-bottom: 24px;
-  border: 1px solid var(--border);
-  border-inline-start: 4px solid var(--wc-blue);
-  background: var(--code-block-bg);
+
+.post-content.md-content table:not(.lntable, .highlighttable, .highlight table, .gist table) th::after {
+  content: var(--wc-dashes); content: var(--wc-dashes) / "";
+  position: absolute;
+  inset-inline: 0 2ch;
+  bottom: 2px;
+  height: var(--term-lh);
+  overflow: hidden;
+  color: var(--wc-rule);
+  font: 400 var(--term-size) / var(--term-lh) var(--wc-code-font);
+  text-align: start;
+  white-space: nowrap;
 }
-.post-content pre code {
-  padding: 20px;
+
+.post-content.md-content table:not(.lntable, .highlighttable, .highlight table, .gist table) td {
+  padding: 8px 2ch 8px 0;
+  border: 0;
+  vertical-align: top;
+}
+
+@media (hover: hover) {
+  .post-content table:not(.lntable, .highlighttable, .highlight table, .gist table) tbody tr:hover {
+    background: var(--code-bg);
+  }
+}
+
+/* ========================================
+   Code
+   ======================================== */
+.post-content code {
+  padding: 0.1em 0.35em;
+  border-radius: 0;
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+
+/* A code block is a window titled with its language. The window is set in the code's own size, so
+   its border and the code share one character grid. */
+.term--code {
+  margin: 28px 0;
+  font: 400 var(--term-size) / 1.6 var(--wc-code-font);
+}
+
+.post-content .term--code .highlight {
+  position: static;
+  margin: 0 1ch;
+  padding: 0 2ch;
+  border: 0;
+  background: none;
+}
+
+/* The block scrolls sideways as a whole and never wraps: wrapped code changes meaning. The
+   scroller ends two cells short of each bar, so a long line never runs into the border. */
+.post-content .term--code pre {
+  position: static;
+  margin: 0;
+  padding: 10px 0 12px;
+  overflow-x: auto;
+  font: inherit;
+  scrollbar-width: thin;
+}
+
+.post-content pre code,
+.post-content .highlight pre.chroma code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
   color: var(--content);
-  line-height: 1.6;
+  background: none !important;
+  font-size: inherit;
+  line-height: inherit;
+  white-space: pre;
   word-break: normal;
   overflow-wrap: normal;
 }
+
+.post-content .highlight pre.chroma .line .cl,
+.post-content .chroma .ln { padding: 0; }
+.post-content .chroma .ln { padding-inline-end: 2ch; }
+.post-content .wc-codeblock .ln::before { content: attr(data-line-number); }
+
+/* A block written as bare <pre>, outside a window, is a shaded strip. */
+.post-content :not(.highlight, .term) > pre:not(.chroma, .not-found__session) {
+  margin: 28px 0;
+  padding: 12px 2ch;
+  overflow-x: auto;
+  background: var(--code-bg);
+  font-size: var(--term-size);
+  line-height: 1.6;
+}
+
 .post-content ul pre { margin-inline-start: 0; }
-/* Overlay controls without changing code layout; retain keyboard access when hidden. */
+
+/* The copy control sits in the title bar: +--[ python ]--------[ copy ]--+. Its hit area is taller
+   than the line it is drawn on, and its page-colored box interrupts the dashes behind it. */
 .post-content .copy-code {
   display: block;
-  opacity: 0;
-  pointer-events: none;
-  top: 0;
-  right: 0;
-  height: 44px;
-  max-height: 100%;
-  min-height: 0;
-  padding: 0 12px;
-  color: var(--secondary);
-  background: var(--code-bg);
-  border-inline-start: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-}
-.post-content :is(.highlight, pre):hover > .copy-code,
-.post-content .copy-code:focus-visible {
+  position: absolute;
+  top: -8px;
+  right: 3ch;
+  left: auto;
+  height: auto;
+  padding: 8px 1ch;
+  border: 0;
+  border-radius: 0;
+  background:
+    linear-gradient(var(--fill), var(--fill)) center / calc(100% - 2ch) var(--term-lh) no-repeat,
+    linear-gradient(var(--theme), var(--theme)) center / 100% var(--term-lh) no-repeat;
   opacity: 1;
-  pointer-events: auto;
+  -webkit-user-select: none; user-select: none;
 }
-.post-content .copy-code:hover { color: var(--primary); background: var(--wc-blue-soft); }
-.post-content .chroma { color: var(--content); }
-.post-content .chroma :is(.nb, .bp, .fm, .n, .nx) { color: var(--content); }
-/* Cover every colored token in the GitHub dark palette, including Markdown
-   headings and diff tokens, so none fall back to dark-only colors in light mode. */
-.post-content .chroma :is(.k, .kc, .kd, .kn, .kp, .kr, .kt, .no, .nl, .nt, .gh, .gu) { color: #285ca0; }
-.post-content .chroma :is(.s, .sa, .sb, .sc, .dl, .sd, .s2, .se, .sh, .si, .sx, .sr, .s1, .ss) { color: #216d4c; }
-.post-content .chroma :is(.m, .mb, .mf, .mh, .mi, .il, .mo, .err, .gr, .gt) { color: #a33132; }
-.post-content .chroma :is(.nf, .nc, .nd, .ne) { color: #7e408b; }
-.post-content .chroma :is(.o, .ow, .p, .c, .ch, .cm, .c1, .cs, .cp, .cpf, .go, .gp, .ln, .lnt, .w) { color: var(--secondary); }
-.post-content .chroma :is(.nv, .vc, .vg, .vi, .vm, .na, .py, .nn, .ni, .l, .ld) { color: #855019; }
-.post-content .chroma .hl { background: var(--wc-blue-soft); }
-.post-content .chroma .gd { color: #a33132; background-color: #f6e1e1; }
-.post-content .chroma .gi { color: #216d4c; background-color: #deeee5; }
-[data-theme="dark"] .post-content .chroma :is(.k, .kc, .kd, .kn, .kp, .kr, .kt, .no, .nl, .nt, .gh, .gu) { color: #a4c9df; }
-[data-theme="dark"] .post-content .chroma :is(.s, .sa, .sb, .sc, .dl, .sd, .s2, .se, .sh, .si, .sx, .sr, .s1, .ss) { color: #85d4ae; }
-[data-theme="dark"] .post-content .chroma :is(.m, .mb, .mf, .mh, .mi, .il, .mo, .err, .gr, .gt) { color: #f4a261; }
-[data-theme="dark"] .post-content .chroma :is(.nf, .nc, .nd, .ne) { color: #dfb0e7; }
-[data-theme="dark"] .post-content .chroma :is(.nv, .vc, .vg, .vi, .vm, .na, .py, .nn, .ni, .l, .ld) { color: #e6ca8c; }
-[data-theme="dark"] .post-content .chroma .gd { color: #ffa198; background-color: #490202; }
-[data-theme="dark"] .post-content .chroma .gi { color: #56d364; background-color: #0f5323; }
 
+/* Syntax colors come from the brand, each with the job it has elsewhere on the page: red marks
+   structure (keywords), teal marks what is quoted (strings), blue marks values (numbers and
+   constants), and names being defined are bold ink. Orange stays out: it means "under the
+   pointer". The tones are the text-safe mixes, so one set serves both themes. */
+.post-content .chroma { color: var(--content); }
+.post-content .chroma :is(.nb, .bp, .fm, .n, .nx, .nv, .vc, .vg, .vi, .vm, .na, .py, .nn, .ni) { color: var(--content); }
+.post-content .chroma :is(.k, .kc, .kd, .kn, .kp, .kr, .kt, .nt, .gh, .gu) { color: var(--wc-red-text); }
+.post-content .chroma :is(.s, .sa, .sb, .sc, .dl, .sd, .s2, .se, .sh, .si, .sx, .sr, .s1, .ss) { color: var(--wc-teal-text); }
+.post-content .chroma :is(.m, .mb, .mf, .mh, .mi, .il, .mo, .no, .nl, .l, .ld) { color: var(--wc-link); }
+.post-content .chroma :is(.nf, .nc, .nd, .ne) { color: var(--content); font-weight: 700; }
+.post-content .chroma :is(.o, .ow, .p, .go, .gp, .ln, .lnt, .w) { color: var(--secondary); }
+.post-content .chroma :is(.c, .ch, .cm, .c1, .cs, .cp, .cpf) { color: var(--secondary); font-style: italic; }
+.post-content .chroma :is(.err, .gr, .gt) { color: var(--wc-red-text); text-decoration: underline wavy; text-underline-offset: 3px; }
+.post-content .chroma .hl { background: var(--wc-blue-soft); }
+.post-content .chroma .gd { color: var(--wc-red-text); background-color: color-mix(in srgb, var(--wc-red) 10%, var(--theme)); }
+.post-content .chroma .gi { color: var(--wc-teal-text); background-color: color-mix(in srgb, var(--wc-teal) 10%, var(--theme)); }
+
+/* Prose in a code block wraps; see partials/codeframe.html. */
+.post-content .term--wrap .highlight > pre { overflow-x: visible; }
+.post-content .term--wrap .highlight > pre code {
+  width: auto;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A window whose code runs past its right edge says so in its bottom border. */
+.term.is-overflowing > .term-bottom::after { content: " scroll -> --+"; color: var(--secondary); }
+
+/* ========================================
+   Home and lists
+   ======================================== */
 .home-info {
   flex-direction: row;
   align-items: center;
   gap: 32px;
   min-height: 0;
-  margin: 16px 0 40px;
-  padding: 24px 0 32px;
-  border-bottom: 4px solid var(--wc-teal);
+  margin: 24px 0 48px;
+  padding: 0;
 }
-/* Keep the hero portrait centered on the bio, not the bio plus social links. */
-.home-info.home-hero { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 0 32px; }
-.home-hero .home-info-left { grid-area: 1 / 1; }
-.home-hero .home-info-left img { display: block; }
+
+/* The portrait and the bio start on one line; the links follow the bio as its last line. */
+.home-info.home-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 28px; align-items: start; }
+.home-hero .home-info-left { grid-area: 1 / 1 / span 2; }
 .home-hero .home-info-right { grid-area: 1 / 2; }
 .home-hero > .entry-footer { grid-area: 2 / 2; }
-.home-info-left { flex: 0 0 210px; }
-.home-info-left img { width: 100%; height: auto; border-radius: 50%; }
+.home-info-left { flex: none; }
 .home-info-right { flex: 1; min-width: 0; }
 .home-info .entry-content { font-size: 16px; line-height: 1.65; }
-.home-info .entry-content li { margin-top: 12px; }
+
+/* The bio is written as a list in the site's configuration; it reads as paragraphs. */
+.home-info .entry-content ul { margin: 0; padding: 0; list-style: none; }
+.home-info .entry-content li { margin-top: 10px; }
 .home-info .entry-content li:first-child { margin-top: 0; }
-.home-info .social-icons { padding-top: 12px; }
-.social-icons a { min-width: 44px; min-height: 44px; }
-.home-info .social-icons a:first-of-type { padding-inline-start: 10px; }
-.social-icons a:hover { background: var(--wc-blue-soft); }
-.article-bottom { padding: 24px; border: 0; border-top: 4px solid var(--wc-teal); background: var(--entry); }
-.article-bottom .home-info-left { flex-basis: 120px; }
+
+/* The portrait: the author cut out of his photograph and set in front of two brush strokes typed
+   in slashes, the same strokes and the same blue as the painting in the margin. The canvas is 22
+   by 11 cells of the code face, which is square, so the picture sits on the strokes' own grid. */
+.portrait {
+  position: relative;
+  display: block;
+  width: 22ch;
+  height: 13.2em;
+  overflow: hidden;
+  font: 700 var(--term-size) / 1.2 var(--wc-code-font);
+  font-variant-ligatures: none;
+}
+
+.portrait__stroke {
+  position: absolute;
+  inset: 0;
+  white-space: pre;
+  -webkit-user-select: none; user-select: none;
+}
+
+.portrait__stroke {
+  color: var(--wc-blue);
+}
+
+.portrait__stroke::before { content: attr(data-art); content: attr(data-art) / ""; }
+.portrait img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border-radius: 0; }
+.article-bottom .portrait { font-size: 9.5px; }
+
+/* Where to find the author, the post's tags, and where to share it: rows of typed links set like
+   a line of text, a text line apart. There are many of them, so their brackets close up, as the
+   menu's do on a phone: [email] [bluesky]. The cell between two links is then the only space in
+   the row, and it is clear where one ends. Each link's hit area is the 24px that WCAG 2.2 asks
+   for, close to the fill it shows; a touch screen gets 32px, which keeps the rows together. */
+.social-icons,
+.post-tags,
+.share-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0 1ch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.social-icons li,
+.post-tags li,
+.share-buttons li { display: flex; margin: 0; }
+
+.social-icons a,
+.post-tags a,
+.share-buttons li a {
+  display: block;
+  min-height: 0;
+  margin: 0;
+  padding: calc((24px - var(--term-lh)) / 2) 0;
+  border: 0;
+  border-radius: 0;
+  font-weight: 400;
+  line-height: var(--term-lh);
+}
+
+.social-icons a::before,
+.post-tags a::before,
+.share-buttons li a::before { content: "["; content: "[" / ""; }
+
+.social-icons a::after,
+.post-tags a::after,
+.share-buttons li a::after { content: "]"; content: "]" / ""; }
+
+@media (pointer: coarse) {
+  .social-icons a,
+  .post-tags a,
+  .share-buttons li a { padding-block: calc((32px - var(--term-lh)) / 2); }
+}
+
+.home-info .social-icons { margin-top: 10px; }
+
+/* The feed link beside a list's title. */
+.page-header .page-feed { margin-inline-start: 1ch; vertical-align: middle; font-weight: 400; }
+.page-header h1 > svg { display: none; }
+
+/* A list entry is opened by a rule that carries its date: -- December 10, 2026 · 4 min ------.
+   The rule sits close to its own title and well clear of the entry above.
+
+   Under the rule the title and summary read down the left, so every title in a list starts on
+   the same edge whether or not its post has a picture, and the post's picture sits to their
+   right. The picture is shown whole, never cropped, in a box 36 cells of the code face wide and
+   no taller than it is wide: about 320px, which keeps a chart's shape and a screenshot's larger
+   text legible while an entry takes a third of the height it did with a full-width picture. */
 .post-entry {
   position: relative;
-  margin-bottom: 28px;
-  padding: 24px;
-  background: var(--entry);
-  border: 1px solid var(--border);
-  border-top: 4px solid var(--wc-section);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto 1fr;
+  margin-bottom: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  transition: none;
 }
-.post-entry:nth-child(4n + 2 of .post-entry) { --wc-section: var(--wc-blue); }
-.post-entry:nth-child(4n + 3 of .post-entry) { --wc-section: var(--wc-teal); }
-.post-entry:nth-child(4n of .post-entry) { --wc-section: var(--wc-orange); }
-/* Make the whole linked card respond without moving its content or neighbours. */
-.post-entry:is(:hover, :focus-within) {
-  transform: none;
-  background: color-mix(in srgb, var(--wc-section) 20%, var(--entry));
-  border-color: var(--wc-section);
-  box-shadow: inset 5px 0 0 var(--wc-section);
-}
-.post-entry:is(:hover, :focus-within) .entry-header h2 {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 5px;
-}
-.post-entry .entry-header h2 { font-size: 28px; }
-.post-entry .entry-content { margin: 16px 0; color: var(--secondary); font-size: 16px; }
-.post-entry .entry-footer { font-size: 14px; }
-.post-entry .entry-cover { margin-bottom: 20px; }
-.entry-link:focus-visible { outline-offset: 4px; }
-.pagination a, .post-tags a, .top-link {
-  color: var(--primary);
-  background: var(--entry);
-  border: 1px solid var(--wc-border);
+
+.post-entry > .entry-meta { grid-area: 1 / 1 / auto / -1; }
+.post-entry > .entry-header { grid-area: 2 / 1; }
+.post-entry > .entry-content { grid-area: 3 / 1; align-self: start; }
+
+.post-entry > .entry-cover {
+  grid-area: 2 / 2 / span 2;
+  align-self: start;
+  /* A whole number of pixels, so the picture's own pixels land on the screen's. */
+  width: 36ch;
+  width: round(36ch, 1px);
+  margin: 4px 0 0 3ch;
   border-radius: 0;
-  min-height: 44px;
+  font: var(--term-size) / 1 var(--wc-code-font);
 }
-.pagination a { display: flex; align-items: center; font-size: 15px; border-inline-start: 6px solid var(--wc-red); }
-.post-tags a { display: flex; align-items: center; border: 0; background: var(--code-bg); }
-.post-footer { display: grid; gap: 24px; }
+
+.post-entry > .entry-cover img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 36ch;
+  margin-inline-start: auto;
+  border-radius: 0;
+}
+
+.post-entry:is(:hover, :focus-within) { transform: none; }
+.post-entry .entry-meta { margin-bottom: 10px; }
+.post-entry .entry-meta .rule-cap::before { content: "-- "; }
+.post-entry .entry-meta .rule-fill--titled::before { content: " " var(--wc-dashes); }
+.post-entry .entry-meta:empty::before { content: var(--wc-dashes); content: var(--wc-dashes) / ""; }
+.entry-meta__text { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--secondary); text-overflow: ellipsis; white-space: nowrap; }
+
+/* The title is inline so that the pointer's highlight follows its lines. It carries no padding:
+   Safari pads only the first line of an inline box, even with box-decoration-break: clone, which
+   left the highlight's edge stepped. Without it every line starts on the title's own edge.
+   The size is the one most titles fit in two lines at, beside a picture. */
+.post-entry .entry-header h2 {
+  display: inline;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+/* The whole entry is one link; its title takes the pointer's highlight. */
+.post-entry:is(:hover, :focus-within) .entry-header h2 {
+  color: var(--wc-ink);
+  background: var(--wc-orange);
+}
+
+/* A summary is a sentence or two and is shown whole: PaperMod's two-line clamp cut it mid-word. */
+.post-entry .entry-content {
+  display: block;
+  margin: 10px 0 0;
+  overflow: visible;
+  color: var(--secondary);
+  font-size: 16px;
+  -webkit-line-clamp: none;
+  line-clamp: none;
+}
+
+/* A list that opens straight onto its entries, as the later pages of the home list do: the first
+   entry's rule stands clear of the header's. */
+.main > .post-entry:first-child { margin-top: 24px; }
+.entry-link:focus-visible { outline-offset: 6px; }
+
+.pagination { column-gap: 2ch; }
+
+.pagination a,
+.terms-tags a {
+  display: inline-block;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  line-height: 44px;
+}
+
+/* ========================================
+   Post footer
+   ======================================== */
+.article-bottom {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px 24px;
+  align-items: start;
+  margin: 40px 0 0;
+}
+
+/* A rule across both columns separates the author's note from the post. */
+.article-bottom::before { grid-column: 1 / -1; }
+
+.article-bottom .home-info-left { flex-basis: auto; }
+
+/* The author's note is one thing and the post's own links are another: more room between them
+   than among the links. */
+.post-footer { display: grid; gap: 16px; margin-top: 32px; }
 .post-footer > * { margin-bottom: 0; }
-.pagination a:hover, .post-tags a:hover, .top-link:hover { color: #191919; background: var(--wc-orange); }
-.paginav { gap: 16px; border: 0; background: transparent; }
-.paginav a { padding: 20px; background: var(--entry); border-top: 4px solid var(--wc-red); }
-.paginav .next { border-top-color: var(--wc-blue); }
-.paginav a:hover { background: var(--wc-blue-soft); }
-.paginav .prev:hover { background: color-mix(in srgb, var(--wc-red) 20%, var(--entry)); }
-.share-buttons { flex-wrap: wrap; padding: 0; border: 0; background: transparent; }
-.share-buttons a { min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
-.share-buttons a:hover { background: var(--wc-blue-soft); }
-.searchbox input { min-height: 52px; padding: 12px 16px; background: var(--code-bg); border: 1px solid var(--wc-border); }
-.searchResults li { padding: 16px 20px; border-inline-start: 4px solid var(--wc-blue); }
-.searchResults li:hover, .searchResults li:focus-within { transform: none; background: var(--wc-blue-soft); }
-.searchResults li .entry-link:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
-.terms-tags a { border: 1px solid var(--border); border-bottom: 3px solid var(--wc-teal); border-radius: 0; }
-details.toc { background: var(--entry); border-top: 4px solid var(--wc-blue); }
-details.toc summary { min-height: 44px; padding: 12px 20px; }
-.footer { border-top: 4px solid var(--wc-teal); max-width: none; padding: 24px; }
+
+/* Older and newer posts, side by side under one rule. */
+.paginav {
+  gap: 24px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  line-height: 1.4;
+}
+
+.paginav a { gap: 6px; padding: 0; border-radius: 0; }
+.paginav a:hover { background: none; }
+
+.paginav .title {
+  color: var(--secondary);
+  font: 700 var(--term-size) / var(--term-lh) var(--wc-code-font);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.paginav span:not(.title) {
+  color: var(--wc-link);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .paginav a:hover span:not(.title) { color: var(--wc-ink); background: var(--wc-orange); }
+}
+
+/* Tags and sharing: a label with its links hanging beside it, as a key and its values. Where the
+   column is too narrow for that, the links start under the label. */
+.link-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1ch; }
+.link-row__label { flex: 0 0 8ch; color: var(--secondary); font: 400 var(--term-size) / var(--term-lh) var(--wc-code-font); }
+.link-row > ul { flex: 1 1 28ch; }
+.share-buttons { overflow: visible; border: 0; background: transparent; }
+
+/* The table of contents opens and closes from a titled separator: --[ + Table of Contents ]---. */
+details.toc {
+  margin-bottom: 32px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 16px;
+}
+
+[data-theme="dark"] details.toc { background: none; }
+
+details.toc summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  overflow: hidden;
+  color: var(--wc-rule);
+  font: 400 var(--term-size) / var(--term-lh) var(--wc-code-font);
+  white-space: pre;
+}
+
+details.toc summary::-webkit-details-marker { display: none; }
+details.toc summary::before { content: "--[ "; content: "--[ " / ""; }
+details.toc summary::after { content: " ]" var(--wc-dashes); content: " ]" var(--wc-dashes) / ""; flex: 1 1 0; min-width: 0; overflow: hidden; }
+details.toc summary .title { margin: 0; color: var(--primary); font-weight: 700; }
+details.toc summary .title::before { content: "+ "; content: "+ " / ""; }
+details.toc[open] summary .title::before { content: "- "; content: "- " / ""; }
+@media (hover: hover) {
+  details.toc summary:hover .title { color: var(--wc-ink); background: var(--wc-orange); }
+}
+details.toc .inner { margin: 0; padding: 4px 0 8px 3ch; }
+details.toc .inner ul { list-style-type: "- "; padding-inline-start: 2ch; }
+details.toc .inner > ul { padding-inline-start: 0; list-style-position: inside; }
+details.toc .inner ul ul { margin-inline-start: 0; padding-inline-start: 2ch; }
+details.toc .inner a { color: var(--wc-link); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+@media (hover: hover) {
+  details.toc .inner a:hover { color: var(--wc-ink); background: var(--wc-orange); }
+}
+
+/* ========================================
+   Search, tags, missing pages
+   ======================================== */
+
+/* A text field is a shaded strip with a solid base, the shape of a terminal's input line. */
+.searchbox input {
+  min-height: 52px;
+  padding: 12px 20px;
+  border: 0;
+  border-bottom: 2px solid var(--primary);
+  border-radius: 0;
+  color: var(--primary);
+  background: var(--code-bg);
+  font: 400 16px / 1.5 var(--wc-code-font);
+}
+
+.searchbox input::placeholder { color: var(--secondary); opacity: 1; }
+.searchbox input:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+
+/* Results print under the query like a command's output: one title to a line, in the query's own
+   column. The line under the pointer fills orange and the line with keyboard focus inverts, as
+   every other control does. */
+.searchResults { gap: 0; margin: 12px 0 var(--content-gap); }
+
+.searchResults li {
+  min-height: 44px;
+  padding: 9px 20px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-weight: 600;
+  line-height: 1.45;
+  transition: none;
+}
+
+.searchResults li svg { display: none; }
+
+@media (hover: hover) {
+  .searchResults li:hover {
+    transform: none;
+    color: var(--wc-ink);
+    background: var(--wc-orange);
+  }
+}
+
+.searchResults li:focus-within {
+  transform: none;
+  color: var(--theme);
+  background: var(--primary);
+}
+
+.searchResults li .entry-link:focus,
+.searchResults li .entry-link:focus-visible { outline: 3px solid var(--primary); outline-offset: 0; }
+
+.terms-tags { gap: 0 2ch; }
+.terms-tags a { background-color: transparent; transition: none; }
+
+/* A missing page is reported the way a shell reports a missing file. */
+.not-found {
+  position: static;
+  display: block;
+  height: auto;
+  margin: 48px 0;
+  font-family: var(--wc-text-font);
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.not-found__session {
+  margin: 0 0 24px;
+  /* A long address wraps, as it would in a terminal, so nothing is cut off on a phone. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: clamp(15px, 1rem + 0.6vw, 20px);
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.not-found__prompt { color: var(--wc-red-text); -webkit-user-select: none; user-select: none; }
+
+/* ========================================
+   Footer
+   ======================================== */
+/* Whose words these are and what the site is built with: two short labelled rows in the code
+   face, set like the rows of tags and share links at the end of a post.
+   It is the quietest text on the page, so labels and values share one color and the column
+   tells them apart. */
+.footer {
+  position: relative;
+  max-width: calc(var(--nav-width) + var(--gap) * 2);
+  padding: 0 var(--gap) 28px;
+  color: var(--secondary);
+  font: 400 var(--term-size) / 1.5 var(--wc-code-font);
+  font-variant-ligatures: none;
+  text-align: start;
+}
+
+.footer::before { margin-bottom: 12px; }
+.footer__rows { display: grid; gap: 2px; margin: 0; }
+.footer__row { display: grid; grid-template-columns: 10ch minmax(0, 1fr); column-gap: 1ch; }
+.footer__row dd { margin: 0; text-wrap: pretty; }
+.footer a { color: var(--wc-link); }
+@media (hover: hover) {
+  .footer a:hover { color: var(--wc-ink); background: var(--wc-orange); }
+}
+
+/* Back to top: [ ^ ], on a page-colored box so it reads over whatever scrolls under it. */
+.top-link {
+  width: auto;
+  height: 44px;
+  padding: 0 1ch;
+  border-radius: 0;
+  color: var(--primary);
+  background: var(--theme);
+  font: 700 var(--term-size) / 44px var(--wc-code-font);
+  white-space: pre;
+}
+
+.top-link svg { display: none; }
+.top-link::before { content: "[ ^ ]"; }
+.top-link, .top-link svg { filter: none; }
+@media (hover: hover) {
+  .top-link:hover { color: var(--wc-ink); background: var(--wc-orange); }
+}
+
+/* ========================================
+   Narrow screens
+   ======================================== */
+
+/* Too narrow for a margin: the heading's marker moves into the first line's indent. */
+@media (max-width: 1000px) {
+  .post-content.md-content :is(h1, h2, h3, h4, h5, h6) .anchor {
+    inset-inline: 0 auto;
+    text-indent: 0;
+  }
+
+  .post-content.md-content h2 { text-indent: 3ch; }
+  .post-content.md-content h3 { text-indent: 4ch; }
+  .post-content.md-content h4 { text-indent: 5ch; }
+  .post-content.md-content h5 { text-indent: 6ch; }
+  .post-content.md-content h6 { text-indent: 7ch; }
+}
+
+/* Once the header no longer fits one line, the title and the theme switch share the first and
+   the menu takes the second. */
+@media (max-width: 840px) {
+  .menu { order: 3; flex-basis: 100%; }
+}
 
 @media (max-width: 700px) {
-  :root { --gap: 20px; --content-gap: 22px; }
-  .header-nav { gap: 0; padding-top: 10px; padding-bottom: 8px; }
-  .logo { width: 100%; justify-content: space-between; }
-  .logo a { font-size: 22px; }
-  .menu { width: 100%; justify-content: space-between; gap: 12px; line-height: 44px; }
-  .main { padding-top: 24px; padding-bottom: 32px; }
-  .home-info { gap: 20px; padding-top: 0; }
+  :root { --gap: 20px; --content-gap: 22px; --term-size: 14px; }
+
+  /* The menu's brackets close up so four items fit a phone's width. */
+  .header-nav { column-gap: 2ch; padding-top: 6px; }
+  .header-nav .logo { font-size: 20px; }
+  .menu { column-gap: 1ch; }
+  .menu a > span::before { content: "["; content: "[" / ""; }
+  .menu a > span::after { content: "]"; content: "]" / ""; }
+
+  .main { padding-bottom: 32px; }
+  .home-info { margin-top: 8px; }
   .home-info-left { display: none; }
   .home-info.home-hero { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .home-hero .home-info-right { grid-area: 1 / 1; }
   .home-hero > .entry-footer { grid-area: 2 / 1; }
-  .article-bottom { padding: 20px; }
-  .post-entry { padding: 20px; }
-  .post-entry .entry-header h2 { font-size: 24px; }
-  .post-content pre code { padding: 16px; }
-  .post-content blockquote { padding: 12px 16px; }
+  .article-bottom { grid-template-columns: minmax(0, 1fr); }
+
+  /* No room for a picture beside the title: it follows the summary, so a list still reads title
+     by title. It takes the column's width, or less where that would make it taller than 60% of
+     the screen's width, and is still whole. */
+  .post-entry { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .post-entry > .entry-cover { grid-area: 4 / 1; width: auto; margin: 14px 0 0; }
+  .post-entry > .entry-cover img { max-height: 60vw; margin-inline: 0; }
+  .post-content .term--code .highlight { padding-inline: 1ch; }
+  .post-content .copy-code { right: 2ch; }
   .post-content figure { margin: 28px 0; }
-  .paginav a { padding: 16px; }
 }
+
+@media (max-width: 700px) {
+  /* No margin to sit in here, so it would cover the text. */
+  .top-link { display: none; }
+}
+
 @media (max-width: 480px) {
-  .menu { column-gap: 8px; }
   .paginav { flex-direction: column; }
   .paginav a { width: 100%; }
-
-  .post-content.md-content table:not(.lntable, .highlighttable, .highlight table, .gist table) :is(th, td) {
-    padding: 10px 12px;
-  }
+  .paginav .next { text-align: start; }
 }
+
+/* ========================================
+   Preferences and print
+   ======================================== */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   details::details-content { transition: none; }
   .top-link { transition: none; }
+}
+
+@media (prefers-contrast: more) {
+  :root { --wc-rule: var(--secondary); }
+}
+
+/* A system palette drops background fills, which is how the current choice is marked. */
+@media (forced-colors: active) {
+  .menu a[aria-current="page"] > span,
+  .shortcode-tabs > .shortcode-tabs__list > .shortcode-tabs__button[aria-selected="true"] {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
+  }
+}
+
+@media print {
+  .header-nav .menu,
+  .theme-toggle,
+  .copy-code,
+  .top-link,
+  .share-buttons { display: none !important; }
 }

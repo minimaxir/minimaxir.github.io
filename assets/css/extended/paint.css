@@ -1,0 +1,486 @@
+/* The speed-paint: partials/paint.html types the strokes, and this file lays them down.
+
+   How far the reader has come is one number, --read, from 0 to 1, driven by the page's scroll
+   position. Each stroke carries --p and --q, where in the page its piece (a paragraph, a code
+   block or a figure of a post; a post of a list) begins and ends. A stroke fades in while its
+   piece comes into view, and it is orange from then until the next piece begins, at --r; after
+   that it is finished, and takes its own color. So orange always means "here, now", as it does
+   under the pointer, and the painting is complete when the page has been read.
+
+   The template sets --p and --q on a post from a guess at the room each piece takes, which is
+   only an estimate of where it falls. The script in extend_footer.html replaces them with the
+   pieces' measured places, and sets --r.
+
+   Where scroll-driven animations are not supported, or motion is turned down, --read stays at 1:
+   the margin shows the finished painting and the row along the top edge is left out. */
+@property --read {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+:root {
+  /* On a post every kind of piece has its own color as well as its own character (the
+     characters are in partials/paint.html), so the kinds can be told apart without color. The
+     author's own words are blue, a quotation is teal and a heading is red, as they are in the
+     text. Figures, code and tables take three colors from outside the accents, a set for each
+     theme. Each set was picked by measurement: every color is at least 3:1 against the page,
+     and any two kinds stay apart as seen with protanopia or deuteranopia, by 6.3 or more on
+     the light page and 8.5 or more on the dark one (OKLab distance, times 100; 8 is the usual
+     target, and 6 the floor where something besides color tells the two apart, as the
+     characters do here). Orange is not in the set. It marks the stroke being painted now. */
+  --paint-a: var(--wc-blue);
+  /* The second blue is a little darker, not greyer: it sits beside the title's stroke. */
+  --paint-b: color-mix(in srgb, var(--wc-blue) 85%, var(--primary));
+  --paint-quote: var(--wc-teal);
+  --paint-heading: var(--wc-red);
+  --paint-figure: #926e10;
+  --paint-code: #365f19;
+  --paint-table: #762e61;
+  /* The size of a slash. In the margin the canvas shrinks to fit the room there is, and the
+     stroke behind the title is typed at the same size, so the two share one grid. */
+  --paint-size: 13px;
+}
+
+/* On a dark page the second blue is lighter and a purer blue. Leaned toward the text's color,
+   as on the light page, it would be the teal's own lightness and could not be told from a
+   quotation; this one is further from the first blue than the light page's pair (7.0 against
+   5.0) and 9.7 from the teal. The three added colors are light where the light page's are
+   dark. */
+:root[data-theme="dark"] {
+  --paint-b: #4c8bc5;
+  --paint-figure: #f4e06a;
+  --paint-code: #8ec7a1;
+  --paint-table: #f6bde2;
+}
+
+@media (min-width: 1240px) and (min-height: 640px) {
+  :root {
+    --paint-size: min(
+      15px,
+      calc(((100vw - var(--main-width) - var(--gap) * 2) / 2 - 16px - var(--gap)) / 15.6),
+      calc((100vh - 200px) / 50.4)
+    );
+  }
+}
+
+.paint {
+  --read: 1;
+  font-family: var(--wc-code-font);
+  font-weight: 700;
+  line-height: 1.2;
+  /* // and /// are ligatures in this face. */
+  font-variant-ligatures: none;
+  pointer-events: none;
+  -webkit-user-select: none; user-select: none;
+}
+
+.paint-wide,
+.paint-edge { display: none; }
+
+/* With a margin and some height: the strokes build up down the right of the page and stay put
+   while it scrolls. The 26 by 42 cell canvas shrinks to fit the margin and the window, so it
+   never reaches the text, and it stands in from the window's edge by the page's own gutter,
+   as the header does: paint that ran to the edge read as a missing margin. */
+@media (min-width: 1240px) and (min-height: 640px) {
+  .paint-wide {
+    display: block;
+    position: fixed;
+    /* A page's title starts 100px down. The canvas starts one row above that, as the stroke
+       behind the title does, so at the top of the page their rows are the same rows. */
+    top: calc(100px - 1.2em);
+    right: var(--gap);
+    width: 26ch;
+    height: 50.4em;
+    overflow: hidden;
+    font-size: var(--paint-size);
+  }
+
+  .paint-wide .stroke {
+    /* How much of this stroke's piece has come into view: 0 before it, 1 once it is all in. */
+    --at: calc((var(--read) - var(--p)) / max(var(--q) - var(--p), 0.0001));
+    position: absolute;
+    top: calc((var(--y) + 2) * 1.2em);
+    left: calc(var(--x) * 1ch);
+    margin: 0;
+    color: color-mix(in srgb, var(--wc-orange) calc(clamp(0, 1 - (var(--read) - var(--r, var(--q))) * 1000, 1) * 100%), var(--c));
+    font: inherit;
+    opacity: clamp(0, var(--at), 1);
+    white-space: pre;
+  }
+
+  /* What a stroke stands for, set like a chart's key. It is an answer to "what is this?", so it
+     shows only while the pointer is over the painting, which takes the pointer for that alone. */
+  .paint-legend {
+    position: absolute;
+    top: 0;
+    right: 0;
+    visibility: hidden;
+    color: var(--secondary);
+    font-size: max(1em, 12px);
+    font-weight: 400;
+    /* The key's lines are broken in the template. In a small window the canvas shrinks and
+       the key does not, so it sits on the page's color and stays legible where it laps a
+       stroke. */
+    z-index: 2;
+    background: var(--theme);
+    text-align: end;
+    white-space: pre;
+  }
+
+  /* A post's key lists its kinds in two columns, which line up from the left. */
+  .paint-key { display: inline-block; text-align: start; }
+
+  /* The key sits in the top right corner. While the pointer is in the canvas's upper half the
+     script moves it to the bottom left one, so it is never over the stroke being pointed at. */
+  .paint-wide.is-low .paint-legend { top: auto; right: auto; bottom: 0; left: 0; text-align: start; }
+
+  /* The painting is also a map of the page (the script is in extend_footer.html): the stroke
+     under the pointer is picked out in the text's own color, whether or not it has been
+     painted yet, the key names what it stands for, and a click goes there. */
+  /* The name of the stroke under the pointer, on lines of its own under the key (the script
+     wraps it). */
+  .paint-peek { display: block; color: var(--primary); }
+
+  /* On a post the key shows each kind's character in its color, as bold as the strokes. The
+     name beside it stays in the key's own grey. */
+  .paint-mark { color: var(--c); font-weight: 700; }
+
+  @media (hover: hover) {
+    .paint-wide { pointer-events: auto; }
+    .paint-wide:hover .paint-legend { visibility: visible; }
+    .paint-wide.is-map { cursor: pointer; }
+    .paint-wide .stroke.is-peek { color: var(--primary); opacity: 1; }
+    /* The rest stand back while one is picked out: the text's color alone would not show on
+       a stroke that is already nearly that dark. */
+    .paint-wide:has(.is-peek) .stroke:not(.is-peek) { opacity: calc(clamp(0, var(--at), 1) * 0.4); }
+  }
+}
+
+/* Where the painting starts: one broad stroke behind the page's title, typed in the same
+   slashes at the same size (the empty elements come from partials/paint_title.html). It is the
+   painting's underpainting: faint under the words, with a halo of the page's color around the
+   letters so no slash touches one, and never as strong as the strokes in the margin. With a
+   margin it runs out to the canvas and stops a cell short of the first stroke there, on the
+   same grid; without one it runs off the right edge of the screen. It does not move, and it
+   scrolls away with the title.
+
+   It is shaped as the margin's strokes are: each row starts and ends a cell to the left of the
+   row above, and the ends are ragged. Its middle is the same row of slashes over and over;
+   only the top and bottom rows, which are broken like a dry brush, and the two ends are
+   particular. */
+.post-title,
+.page-header h1 {
+  position: relative;
+  isolation: isolate;
+  text-shadow: 0 0 2px var(--theme), 0 0 2px var(--theme), 0 0 4px var(--theme), 0 0 4px var(--theme);
+}
+
+.page-header .page-feed { text-shadow: none; }
+
+.paint-title {
+  /* How strong the stroke is under the title. */
+  --under: 11%;
+  --row: 1.2em;
+  position: absolute;
+  z-index: -1;
+  top: calc(-1 * var(--row));
+  left: -3ch;
+  /* To the edge of the window. */
+  right: min(calc(-1 * var(--gap)), calc(var(--main-width) / 2 - 50vw));
+  /* A row above the title and down to its foot, in whole rows. */
+  height: calc(100% + 2 * var(--row));
+  height: round(up, calc(100% + var(--row)), var(--row));
+  color: var(--paint-a);
+  font: 700 var(--paint-size) / 1.2 var(--wc-code-font);
+  font-variant-ligatures: none;
+  letter-spacing: 0;
+  text-align: start;
+  text-shadow: none;
+  white-space: pre;
+  opacity: var(--under);
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  /* So what is inside can measure against its height (cqh), below. */
+  container-type: size;
+}
+
+/* What is drawn, in a box of its own so it can be wider than the room the stroke is given.
+   The rows slant, so a stroke that started at the title's edge would leave the start of the
+   title's upper lines bare. It starts further left instead, by as much as the slant covers (a
+   cell for every row above the bottom one): the top row starts just before the title, and each
+   row below it a cell earlier, out into the margin, or on a phone off the screen's edge. */
+.paint-title__ink {
+  position: absolute;
+  inset: 0;
+  left: calc(-0.5 * (100cqh - var(--row)));
+}
+
+/* The blue is closer to a dark page's color than to a light one's, so it takes more of it to
+   show. */
+[data-theme="dark"] .paint-title { --under: 18%; }
+
+/* The top and bottom rows. A row is one cell further left for every row down, and a cell is
+   half as wide as a row is tall, so a box as tall as the rows above the bottom one and half as
+   wide as that is how far the top row starts in from the bottom row's start, and how far the
+   bottom row stops short of the top row's end. */
+.paint-title__top,
+.paint-title__foot {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.paint-title__top { align-items: flex-start; }
+.paint-title__foot { align-items: flex-end; }
+
+.paint-title i {
+  flex: none;
+  height: calc(100% - var(--row));
+  aspect-ratio: 1 / 2;
+}
+
+.paint-title__foot i { display: none; }
+
+.paint-title b {
+  position: relative;
+  flex: 1 1 0;
+  height: var(--row);
+  overflow: hidden;
+  font-weight: inherit;
+}
+
+/* The rows between, in two blocks: one set against the stroke's start and counted up from the
+   bottom row, one set against its end and counted down from the top row. */
+.paint-title__left,
+.paint-title__right {
+  position: absolute;
+  top: var(--row);
+  bottom: var(--row);
+  overflow: hidden;
+}
+
+.paint-title__left { right: 0; left: 0; }
+.paint-title__right { display: none; }
+
+.paint-title b::before,
+.paint-title__left::before,
+.paint-title__right::before {
+  position: absolute;
+  left: 0;
+  width: max-content;
+}
+
+.paint-title__top b::before { top: 0; content: "//////  ////   ////   ///   //////  ///////////  ////////  ////////////  ////////  ////// ////// ////////////  ///////////  ////////     //////////  //////////// ////   ///////// //////// //////////  ///     ////   ////////////  ////////     ////////   //////////   ////////// ////  //////////  /////"; }
+.paint-title__foot b::before { top: 0; content: "///////     ////////////     //////////  /////////     //////// //////////  /////   ////  /// /////// //////  /////////  //// //////////  ///////////  /////  ///////////  /////////  ///////// ///// ///// //////     ////// //////////   /////  /////// /////  ///////////  ////////////   //////// //////"; }
+
+.paint-title__left::before {
+  bottom: 0;
+  content:
+    "                          " var(--wc-slashes) "\A"
+    "                         " var(--wc-slashes) "\A"
+    "                         " var(--wc-slashes) "\A"
+    "                       " var(--wc-slashes) "\A"
+    "                       " var(--wc-slashes) "\A"
+    "                      " var(--wc-slashes) "\A"
+    "                    " var(--wc-slashes) "\A"
+    "                   " var(--wc-slashes) "\A"
+    "                  " var(--wc-slashes) "\A"
+    "                  " var(--wc-slashes) "\A"
+    "                 " var(--wc-slashes) "\A"
+    "               " var(--wc-slashes) "\A"
+    "              " var(--wc-slashes) "\A"
+    "             " var(--wc-slashes) "\A"
+    "             " var(--wc-slashes) "\A"
+    "           " var(--wc-slashes) "\A"
+    "           " var(--wc-slashes) "\A"
+    "         " var(--wc-slashes) "\A"
+    "        " var(--wc-slashes) "\A"
+    "        " var(--wc-slashes) "\A"
+    "      " var(--wc-slashes) "\A"
+    "     " var(--wc-slashes) "\A"
+    "      " var(--wc-slashes) "\A"
+    "    " var(--wc-slashes) "\A"
+    "  " var(--wc-slashes) "\A"
+    " " var(--wc-slashes);
+}
+
+.paint-title__right::before {
+  top: 0;
+  right: 0;
+  left: auto;
+  content:
+    "//////////////////////////" var(--wc-slashes) "    \A"
+    "/////////////////////////" var(--wc-slashes) "     \A"
+    "//////////////////////////" var(--wc-slashes) "    \A"
+    "//////////////////////////" var(--wc-slashes) "    \A"
+    "////////////////////////" var(--wc-slashes) "      \A"
+    "///////////////////////" var(--wc-slashes) "       \A"
+    "//////////////////////" var(--wc-slashes) "        \A"
+    "//////////////////////" var(--wc-slashes) "        \A"
+    "/////////////////////" var(--wc-slashes) "         \A"
+    "////////////////////" var(--wc-slashes) "          \A"
+    "//////////////////" var(--wc-slashes) "            \A"
+    "//////////////////" var(--wc-slashes) "            \A"
+    "/////////////////" var(--wc-slashes) "             \A"
+    "///////////////" var(--wc-slashes) "               \A"
+    "///////////////" var(--wc-slashes) "               \A"
+    "/////////////" var(--wc-slashes) "                 \A"
+    "/////////////" var(--wc-slashes) "                 \A"
+    "///////////" var(--wc-slashes) "                   \A"
+    "///////////" var(--wc-slashes) "                   \A"
+    "/////////" var(--wc-slashes) "                     \A"
+    "//////" var(--wc-slashes) "                        \A"
+    "////////" var(--wc-slashes) "                      \A"
+    "///////" var(--wc-slashes) "                       \A"
+    "/////" var(--wc-slashes) "                         \A"
+    "////" var(--wc-slashes) "                          \A"
+    "/" var(--wc-slashes) "                             ";
+}
+
+/* The stroke's right end is placed from the window's width, which counts a scroll bar that
+   takes up room; where there is one, the stroke would reach a few pixels under it and let the
+   page scroll sideways. */
+body { overflow-x: clip; }
+
+/* With the canvas in the margin: the stroke ends --k columns into the canvas's top left corner,
+   in the gap the first strokes leave there. It is as many whole cells wide as fit, counted from
+   that end, so its cells are the canvas's cells. Clear of the text column it comes up to
+   --tip, which is still under half the strength of a stroke in the margin. */
+@media (min-width: 1240px) and (min-height: 640px) {
+  .paint-title {
+    --under: 16%;
+    --tip: 42%;
+    --run: calc(50vw - var(--main-width) / 2 - var(--gap) - (26 - var(--k, 4)) * 1ch);
+    right: calc(-1 * var(--run));
+    left: auto;
+    width: calc(100% + 3ch + var(--run));
+    width: round(down, calc(100% + 3ch + var(--run)), 1ch);
+    opacity: 1;
+  }
+
+  .paint-title__ink {
+    -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / var(--under)) calc(100% - var(--run)), rgb(0 0 0 / var(--tip)) calc(100% - (var(--k, 4) + 3) * 1ch));
+    mask-image: linear-gradient(90deg, rgb(0 0 0 / var(--under)) calc(100% - var(--run)), rgb(0 0 0 / var(--tip)) calc(100% - (var(--k, 4) + 3) * 1ch));
+  }
+
+  [data-theme="dark"] .paint-title { --under: 20%; }
+
+  .paint-title__foot i { display: block; }
+  .paint-title__left { right: auto; width: 50%; width: round(down, 50%, 1ch); }
+  .paint-title__right { display: block; right: 0; left: 50%; left: round(down, 50%, 1ch); }
+}
+
+/* Progress is the share of the post's body (or, on a list, of the list) that has come up past
+   the bottom of the window. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :root { timeline-scope: --wc-reading; }
+    body.list .main,
+    .post-single .post-content { view-timeline: --wc-reading block; }
+
+    .paint {
+      animation: wc-read linear both;
+      animation-timeline: --wc-reading;
+      animation-range: entry-crossing 0% entry-crossing 100%;
+    }
+
+    /* Without a margin, on a post: the painting's own strokes, laid end to end in one row along
+       the top edge of the window. Each piece of the post keeps its character and its color and
+       takes the cells from where it begins down the page to where the next begins, so the row
+       reads left to right as the post reads top to bottom. The row is drawn as far as the
+       reader has come, and its last cells are orange: here, now. The header moves down a line
+       to clear it. A list has none: how far down a list of posts the reader is says nothing
+       the scroll bar and the pager do not. */
+    @media (max-width: 1239.98px), (max-height: 639.98px) {
+      body:not(.list) .paint-wide {
+        display: flex;
+        position: fixed;
+        inset: 0 0 auto;
+        z-index: 20;
+        height: 14px;
+        overflow: hidden;
+        background: var(--theme);
+        font-size: 12px;
+        line-height: 14px;
+        /* So a stroke can measure against the row's width (cqw), below. */
+        container-type: inline-size;
+      }
+
+      body:not(.list) .paint-legend { display: none; }
+
+      /* A stroke is as many cells wide as its piece is long, measured on a row with a cell
+         held back for each heading (--h, from the template): a heading is a line or two, far
+         less than a cell's worth of a long post, and gets that cell so the row always shows
+         where the sections are. --from and --to are where the piece begins and ends on that
+         shorter row and --here how far the reader has come, each taken down to a whole cell.
+         So every character is whole, the strokes follow one another with no cell shared, and
+         a piece too short to reach a cell's end at this width is left out. Where round() is
+         not supported the three are not on the cells, and a character can be cut. */
+      body:not(.list) .paint-wide .stroke {
+        --room: calc(100cqw - var(--h, 0) * 1ch);
+        --from: calc(var(--p) * var(--room));
+        --to: calc(var(--r, var(--q)) * var(--room));
+        --here: calc(var(--read) * var(--room));
+        --more: 0px;
+        --row: "////////////////////////////////////////////////////////////////";
+        position: relative;
+        flex: none;
+        width: calc(max(0px, var(--to) - var(--from)) + var(--more));
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        /* The stroke's own text is its shape in the margin. Here it is not shown. */
+        color: transparent;
+        font: inherit;
+        white-space: pre;
+      }
+
+      @supports (width: round(down, 1px, 1ch)) {
+        body:not(.list) .paint-wide .stroke {
+          --from: round(down, calc(var(--p) * var(--room)), 1ch);
+          --to: round(down, calc(var(--r, var(--q)) * var(--room)), 1ch);
+          --here: round(down, calc(var(--read) * var(--room)), 1ch);
+        }
+      }
+
+      /* The characters are the ones partials/paint.html types, a kind each. */
+      body:not(.list) .paint-wide .stroke[data-kind="l"] { --row: "----------------------------------------------------------------"; }
+      body:not(.list) .paint-wide .stroke[data-kind="q"] { --row: ">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>"; }
+      body:not(.list) .paint-wide .stroke[data-kind="c"] { --row: "\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\"; }
+      body:not(.list) .paint-wide .stroke[data-kind="f"] { --row: "::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::"; }
+      body:not(.list) .paint-wide .stroke[data-kind="t"] { --row: "++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++"; }
+      body:not(.list) .paint-wide .stroke[data-kind="h"] { --more: 1ch; --row: "################################################################"; }
+
+      /* The row of characters, more than any window is wide; the stroke's box cuts it to
+         length. It is inked through its background, up to --now, the reader's place counted
+         from this stroke's first cell: the stroke's color to three cells short of it, then
+         orange, and nothing after it. A heading's own cell is inked as soon as the reader
+         reaches the heading. */
+      body:not(.list) .paint-wide .stroke::before {
+        --now: calc(var(--here) - var(--from) + clamp(0, (var(--read) - var(--p)) * 100000, 1) * var(--more));
+        content: var(--row) var(--row) var(--row) var(--row) var(--row) var(--row) var(--row) var(--row);
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(90deg, var(--c) 0 calc(var(--now) - 3ch), var(--wc-orange) 0 var(--now), transparent 0);
+        -webkit-background-clip: text;
+        background-clip: text;
+      }
+
+      body:not(.list):has(.paint) .header { padding-top: 10px; }
+    }
+  }
+}
+
+@keyframes wc-read {
+  from { --read: 0; }
+  to { --read: 1; }
+}
+
+/* Decoration gives way wherever it could cost legibility or ink. */
+@media (prefers-contrast: more), (forced-colors: active), print {
+  .paint,
+  .paint-title,
+  .portrait__stroke { display: none; }
+}

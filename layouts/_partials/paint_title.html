@@ -1,0 +1,14 @@
+{{- /* Where the painting starts: one broad stroke behind the page's title, faint under the
+       words, running out to the first stroke of the painting in the margin. On a narrow
+       screen, with no margin, it runs off the right edge instead.
+
+       It is drawn only on a page that has a painting. The painting is typed here, ahead of
+       its place in baseof.html (see partials/paint_once.html), because this stroke has to
+       know how near the painting's strokes come to the canvas's corner (data-near) to stop
+       one cell short of them; --k is how many columns of the canvas its top row covers. The
+       stroke itself is all in paint.css: these elements are empty, so nothing is added to the
+       heading's text. */ -}}
+{{- with findRESubmatch `data-near="(\d+)"` (string (partial "paint_once.html" .)) 1 -}}
+  {{- $near := int (index (index . 0) 1) -}}
+<span class="paint-title" aria-hidden="true" style="{{ printf "--k:%d" (int (math.Max 2 (math.Min 12 (add $near 1)))) | safeCSS }}"><span class="paint-title__ink"><span class="paint-title__top"><i></i><b></b></span><span class="paint-title__left"></span><span class="paint-title__right"></span><span class="paint-title__foot"><b></b><i></i></span></span></span>
+{{- end -}}

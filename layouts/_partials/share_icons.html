@@ -1,0 +1,30 @@
+{{- /* Replaces PaperMod's share icons with typed links. Same destinations and the same
+       ShareButtons parameter for choosing among them. */ -}}
+{{- $url := .Permalink }}
+{{- $title := .Title }}
+{{- $tags := "" }}
+{{- with .Params.Tags }}
+  {{- $hashtags := slice }}
+  {{- range . }}{{ $hashtags = $hashtags | append (replaceRE "(\\s)" "" .) }}{{ end }}
+  {{- $tags = delimit $hashtags "," }}
+{{- end }}
+{{- $chosen := .Param "ShareButtons" }}
+{{- $targets := slice
+  (dict "key" "x" "name" "x" "href" (printf "https://x.com/intent/tweet/?text=%s&url=%s&hashtags=%s" (urlquery $title) (urlquery $url) (urlquery $tags)))
+  (dict "key" "linkedin" "name" "linkedin" "href" (printf "https://www.linkedin.com/shareArticle?mini=true&url=%s&title=%s&summary=%s&source=%s" (urlquery $url) (urlquery $title) (urlquery $title) (urlquery $url)))
+  (dict "key" "reddit" "name" "reddit" "href" (printf "https://reddit.com/submit?url=%s&title=%s" (urlquery $url) (urlquery $title)))
+  (dict "key" "facebook" "name" "facebook" "href" (printf "https://facebook.com/sharer/sharer.php?u=%s" (urlquery $url)))
+  (dict "key" "whatsapp" "name" "whatsapp" "href" (printf "https://api.whatsapp.com/send?text=%s" (urlquery (printf "%s - %s" $title $url))))
+  (dict "key" "telegram" "name" "telegram" "href" (printf "https://telegram.me/share/url?text=%s&url=%s" (urlquery $title) (urlquery $url)))
+  (dict "key" "ycombinator" "name" "hacker news" "href" (printf "https://news.ycombinator.com/submitlink?t=%s&u=%s" (urlquery $title) (urlquery $url)))
+}}
+<div class="share link-row">
+    <span class="link-row__label" id="share-label">Share on</span>
+    <ul class="share-buttons" aria-labelledby="share-label">
+        {{- range $targets }}
+        {{- if or (not $chosen) (in $chosen .key) (and (eq .key "x") (in $chosen "twitter")) }}
+        <li><a target="_blank" rel="noopener noreferrer" href="{{ .href | safeURL }}">{{ .name }}</a></li>
+        {{- end }}
+        {{- end }}
+    </ul>
+</div>

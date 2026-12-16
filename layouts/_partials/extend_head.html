@@ -1,3 +1,6 @@
+{{- /* The body and title faces are needed for the first screen. */ -}}
+<link rel="preload" href="{{ "fonts/ibm-plex-sans-normal-latin.woff2" | relURL }}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{ "fonts/space-mono-bold-latin.woff2" | relURL }}" as="font" type="font/woff2" crossorigin>
 {{- if .HasShortcode "image-slider" -}}
   {{- with resources.Get "js/image-slider.js" | minify | fingerprint -}}
 <script defer src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}"></script>

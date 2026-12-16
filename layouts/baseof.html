@@ -26,7 +26,14 @@
     {{ partialCached "header.html" . .Page -}}
     <main class="main" id="main-content" tabindex="-1">
         {{- block "main" . }}{{ end }}
+        {{- /* After the page's own content, which sets up the paginator the paint counts from. A
+               page with a painted title has typed it already (partials/paint_once.html). */}}
+        {{ partial "paint_once.html" . -}}
     </main>
+    {{- /* This site's own footer. PaperMod's is turned off in config.yml (hideFooter); its partial
+           below still supplies the back-to-top link and the scripts. A page can drop the footer
+           with hideFooter in its own front matter. */}}
+    {{ if not (eq .Params.hideFooter true) }}{{ partialCached "site_footer.html" . }}{{ end }}
     {{ partialCached "footer.html" . .Layout .Kind (.Param "hideFooter") (.Param "ShowCodeCopyButtons") -}}
 </body>
 

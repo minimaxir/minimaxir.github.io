@@ -6,7 +6,7 @@ copyright: Copyright Max Woolf &copy; 2026 # Footer text, e.g. '© {year} Me'
 
 pagination:
   disableAliases: false
-  pagerSize: 4
+  pagerSize: 8
 
 summaryLength: 30
 enableInlineShortcodes: true
@@ -79,6 +79,13 @@ params:
   enablePostCTA: true
   postCTA: "I am a former Data Scientist of 9 years currently **seeking a job** in data science/machine learning/AI in-person in the San Francisco Bay Area, ideally within San Francisco proper. If you found my writing interesting and you're interested, please let me know at **max[at]minimaxir.com**!" # Markdown; displayed after each post when enabled and nonempty.
   DisqusShortname: minimaxir
+
+  # PaperMod's own footer is off because its credit line cannot be reworded. The footer shown is
+  # layouts/_partials/site_footer.html, which keeps the credit to Hugo and PaperMod.
+  hideFooter: true
+  footer:
+    # Markdown; shown in parentheses after "Built with Hugo and PaperMod" in the footer.
+    text: "heavily customized templates, styles and fonts"
   images: ["android-chrome-512x512.png"]
 
   profileMode:
@@ -103,7 +110,8 @@ params:
     shortContent: >
       - **Max Woolf** (@minimaxir) is formerly a Senior Data Scientist at [BuzzFeed](https://www.buzzfeed.com) in San Francisco who works with AI/ML tools and open source projects. _Max's projects are funded by his [Patreon](https://www.patreon.com/minimaxir)._
 
-    imageUrl: profile_webp.webp
+    # A cut-out with a transparent background: the hero sets it in front of typed strokes.
+    imageUrl: profile_cutout.webp
     align: center
     AlignSocialIconsTo: center
 

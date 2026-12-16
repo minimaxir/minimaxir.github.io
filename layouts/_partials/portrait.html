@@ -1,0 +1,25 @@
+{{- /* The author's portrait: the figure cut out of his photograph, in front of two brush strokes typed
+       in slashes, the same strokes as the painting in the margin (partials/paint.html).
+
+       Takes site.Params.homeInfoParams. imageUrl has to be a cut-out with a transparent background;
+       the strokes show through wherever the picture is clear. The canvas is 22 by 11 cells of the
+       code face, which is square. The strokes are typed on it below: every bristle starts and stops
+       on its own row and none runs to the canvas's edge, so no side of the paint is straight.
+       They ride in an attribute and CSS draws them, so the slashes stay out of the page's text. */ -}}
+{{- $strokes := `           /     /
+      / / /     ///
+   /// / / /  ///////
+  /////////  / /////
+ ///////// //////////
+   ////// //////////
+   /////  /////////
+  ////   //////////
+  ///   //////////
+  //   //  /////
+ //   //   /  /` -}}
+{{- $src := .imageUrl | absURL -}}
+{{- if not (urls.Parse .imageUrl).IsAbs }}{{ with resources.Get .imageUrl }}{{ $src = .Permalink }}{{ end }}{{ end -}}
+<span class="portrait">
+  <span class="portrait__stroke" data-art="{{ $strokes }}" aria-hidden="true"></span>
+  <img loading="lazy" decoding="async" draggable="false" src="{{ $src }}" alt="{{ .imageTitle | default .Title | default "Portrait of the author" }}" width="512" height="512">
+</span>

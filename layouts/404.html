@@ -1,0 +1,13 @@
+{{- /* The missing page, reported the way a shell would report a missing file. The script fills in
+       the path that was asked for; without it the message still says what happened. */ -}}
+{{- define "main" }}
+<div class="not-found">
+  <h1 class="sr-only">Page not found</h1>
+  <pre class="not-found__session"><span class="not-found__prompt" aria-hidden="true">$ </span>cat <span class="not-found__path">this-page</span>
+cat: <span class="not-found__path">this-page</span>: No such file or directory</pre>
+  <p>The address may be mistyped, or the page may have moved. Every post is listed under <a href="{{ "post/" | absLangURL }}">Posts</a>, and <a href="{{ "search/" | absLangURL }}">Search</a> covers their full text.</p>
+</div>
+<script>
+  document.querySelectorAll('.not-found__path').forEach((node) => { node.textContent = location.pathname; });
+</script>
+{{- end }}{{/* end main */ -}}

@@ -1,0 +1,51 @@
+{{- /* The page's painting (partials/paint.html), typed once: the stroke behind the title asks
+       for it before baseof.html prints it.
+
+       A painting is a function of what it is made from and of nothing else, so this gathers
+       that, hands paint.html only that, and keeps the result under a hash of it. A post's
+       painting is made from its source text (its seed) and the body that text renders to
+       (its pieces); a list's from the posts it shows and the longest reading time on the
+       site; both from the painting's own templates (partials/paint_version.html).
+
+       It is kept in hugo.Store, which outlasts a rebuild where partialCached is emptied by
+       every one. While the server runs, a post is painted again only when its text changes,
+       or a shortcode or render hook changes what its text renders to, or the painting's
+       templates change: editing its title, its date or any other post leaves it alone. One
+       painting is kept for each page, under its path, so the store does not grow as a post
+       is edited. Nothing outlasts the hugo process: Hugo has no cache on disk for what a
+       template makes, so the first build of a run types every painting. */ -}}
+{{- $made := false -}}
+{{- $sum := "" -}}
+{{- $number := 0 -}}
+{{- if and .IsPage (ne .Layout "search") (ne .Layout "archives") -}}
+  {{- $made = dict "seed" (sha256 .RawContent) "body" .Content -}}
+  {{- $sum = print $made.seed (hash.XxHash $made.body) -}}
+{{- else if or .IsHome (eq .Kind "section") -}}
+  {{- /* Only the post feeds are painted, the home page and a section's list: a tag's or a
+         category's list is not. list.html has already paginated by the time this runs, so
+         this reads its paginator. A list's pages
+         (/, /page/2/, ...) are one page object rendered several times, each with its own
+         posts and so its own painting, so the number of the page being rendered is part of
+         where its painting is kept. */ -}}
+  {{- $number = .Paginator.PageNumber -}}
+  {{- $posts := slice -}}
+  {{- range first 40 .Paginator.Pages -}}
+    {{- $posts = $posts | append (dict "seed" .Path "link" .RelPermalink "title" .Title "minutes" .ReadingTime) -}}
+  {{- end -}}
+  {{- $made = dict "seed" .RelPermalink "posts" $posts "longest" (partialCached "paint_longest.html" .) -}}
+  {{- $sum = hash.XxHash (jsonify $made) -}}
+{{- end -}}
+{{- $painting := "" -}}
+{{- if $made -}}
+  {{- $key := print (partialCached "paint_version.html" .) $sum -}}
+  {{- /* The path and not the address, which two pages can share. */ -}}
+  {{- $place := printf "paint|%s|%d" .Path $number -}}
+  {{- $kept := hugo.Store.Get $place -}}
+  {{- if and $kept (eq $kept.key $key) -}}
+    {{- $painting = $kept.painting -}}
+  {{- else -}}
+    {{- $painting = partial "paint.html" $made -}}
+    {{- hugo.Store.Set $place (dict "key" $key "painting" $painting) -}}
+  {{- end -}}
+{{- end -}}
+{{- return $painting -}}

@@ -3,4 +3,253 @@
   document.querySelector('.skip-link').addEventListener('click', () => {
     document.getElementById('main-content').focus({ preventScroll: true });
   });
+
+  // The theme switch reports its state; PaperMod's own handler changes data-theme.
+  (() => {
+    const toggle = document.getElementById('theme-toggle');
+    if (!toggle) return;
+    const root = document.documentElement;
+    const sync = () => toggle.setAttribute('aria-checked', String(root.dataset.theme === 'dark'));
+    sync();
+    new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  })();
+
+  // A code block is a tab stop only while it scrolls sideways, and is then a named region so the
+  // keyboard can scroll it; its window is flagged so the border can say there is more. Blocks
+  // that fit are skipped.
+  (() => {
+    const blocks = [...document.querySelectorAll('.post-content pre')];
+    if (!blocks.length || !('ResizeObserver' in window)) return;
+    const update = (pre) => {
+      const frame = pre.closest('.term');
+      const overflowing = pre.scrollWidth > pre.clientWidth + 1;
+      frame?.classList.toggle('is-overflowing', overflowing);
+      if (overflowing) {
+        const label = frame?.querySelector('.term-title');
+        const title = label?.dataset.title || label?.textContent.trim();
+        const position = `Code block ${blocks.indexOf(pre) + 1} of ${blocks.length}`;
+        pre.tabIndex = 0;
+        pre.setAttribute('role', 'region');
+        pre.setAttribute('aria-label', `${position}${title ? `, ${title}` : ''}, scrolls sideways`);
+      } else {
+        pre.removeAttribute('tabindex');
+        pre.removeAttribute('role');
+        pre.removeAttribute('aria-label');
+      }
+    };
+    const observer = new ResizeObserver((entries) => entries.forEach((entry) => update(entry.target)));
+    blocks.forEach((pre) => observer.observe(pre));
+  })();
+
+  // The margin painting is also a map of the page. The stroke under the pointer is picked
+  // out, the key names what that stroke stands for, and a click goes there: to the piece on a
+  // post, to the post on a list. It adds nothing a keyboard lacks (the page scrolls and the
+  // posts are linked without it), so the painting stays hidden from assistive technology and
+  // out of the tab order.
+  const paintMap = (label, go) => {
+    const canvas = document.querySelector('.paint-wide');
+    const peek = canvas && canvas.querySelector('.paint-peek');
+    if (!peek || !matchMedia('(hover: hover)').matches) return;
+    const strokes = [...canvas.querySelectorAll('.stroke')];
+    // The canvas is a grid of character cells and no cell holds two strokes, so the stroke
+    // under the pointer is the one whose character is in the pointer's cell. Each stroke
+    // carries its place on the grid (--x, --y) and its text says which cells it fills.
+    const place = (stroke) => ['--x', '--y'].map((name) => Number(stroke.style.getPropertyValue(name)));
+    const owners = new Map();
+    const filled = [];
+    strokes.forEach((stroke, index) => {
+      const [x, y] = place(stroke);
+      stroke.textContent.split('\n').forEach((line, row) => {
+        [...line].forEach((character, column) => {
+          if (character === ' ') return;
+          owners.set(`${y + row},${x + column}`, index);
+          filled.push([y + row, x + column, index]);
+        });
+      });
+    });
+    // The canvas's box, a cell's size on screen, and where row 0, column 0 is. The size comes
+    // from how far apart on screen the strokes furthest apart on the grid are, so it holds at
+    // any zoom; a canvas with one stroke falls back on the face's own proportions.
+    let frame = null;
+    let cell = null;
+    // The name is wrapped here, by counting characters, to the canvas's width and a few lines
+    // at most. The face is monospaced, at six tenths of its size to a character.
+    let columns = 26;
+    const measure = () => {
+      frame = canvas.getBoundingClientRect();
+      const size = parseFloat(getComputedStyle(canvas).fontSize);
+      const spots = strokes.map((stroke) => [...place(stroke), stroke.getBoundingClientRect()]);
+      const ends = (axis) => [spots.reduce((least, spot) => (spot[axis] < least[axis] ? spot : least)), spots.reduce((most, spot) => (spot[axis] > most[axis] ? spot : most))];
+      const [west, east] = ends(0);
+      const [north, south] = ends(1);
+      const wide = east[0] > west[0] ? (east[2].left - west[2].left) / (east[0] - west[0]) : size * 0.6;
+      const tall = south[1] > north[1] ? (south[2].top - north[2].top) / (south[1] - north[1]) : size * 1.2;
+      cell = { wide, tall, left: west[2].left - west[0] * wide, top: north[2].top - north[1] * tall };
+      columns = Math.max(12, Math.floor((frame.width + 0.5) / (parseFloat(getComputedStyle(peek).fontSize) * 0.6)));
+    };
+    const wrap = (name, most) => {
+      const lines = [];
+      let line = '';
+      name.replace(/\s+/g, ' ').trim().split(' ').forEach((word) => {
+        if (line && line.length + 1 + word.length <= columns) { line += ` ${word}`; return; }
+        if (line) lines.push(line);
+        for (line = word; line.length > columns; line = line.slice(columns)) lines.push(line.slice(0, columns));
+      });
+      lines.push(line);
+      if (lines.length <= most) return lines.join('\n');
+      return [...lines.slice(0, most - 1), `${lines[most - 1].slice(0, columns - 1).trimEnd()}…`].join('\n');
+    };
+    // A name is one string, or a first line that is kept whole and a second part that wraps
+    // under it. Three lines in all.
+    const name = (index) => {
+      const given = label(index);
+      if (typeof given === 'string') return wrap(given, 3);
+      return given[1] ? `${given[0]}\n${wrap(given[1], 2)}` : given[0];
+    };
+    let picked = -1;
+    const pick = (index) => {
+      if (index === picked) return;
+      if (picked >= 0) strokes[picked].classList.remove('is-peek');
+      picked = index;
+      if (picked >= 0) strokes[picked].classList.add('is-peek');
+      peek.textContent = picked >= 0 ? name(picked) : '';
+    };
+    // The stroke at the pointer. It is looked up on every move, when the pointer comes in,
+    // and again on a click, which can come with no move before it: a page can load with the
+    // pointer already resting on the canvas.
+    const point = (event) => {
+      if (!cell) measure();
+      const row = Math.floor((event.clientY - cell.top) / cell.tall);
+      const column = Math.floor((event.clientX - cell.left) / cell.wide);
+      let found = owners.get(`${row},${column}`);
+      if (found === undefined) {
+        // Between strokes: the nearest character, by the distance on screen from the pointer
+        // to the middle of its cell.
+        let least = Infinity;
+        filled.forEach(([r, c, index]) => {
+          const distance = Math.hypot(cell.left + (c + 0.5) * cell.wide - event.clientX, cell.top + (r + 0.5) * cell.tall - event.clientY);
+          if (distance < least) { least = distance; found = index; }
+        });
+      }
+      // The key keeps to the half of the canvas the pointer is not in, so it never covers
+      // the stroke being pointed at.
+      canvas.classList.toggle('is-low', event.clientY < frame.top + frame.height / 2);
+      pick(found);
+    };
+    canvas.classList.add('is-map');
+    canvas.addEventListener('pointerenter', (event) => { measure(); point(event); });
+    canvas.addEventListener('pointermove', point);
+    canvas.addEventListener('pointerleave', () => pick(-1));
+    canvas.addEventListener('click', (event) => { point(event); if (picked >= 0) go(picked); });
+  };
+
+  // On a list, a stroke is a post.
+  (() => {
+    const strokes = [...document.querySelectorAll('.paint-wide .stroke[data-post]')];
+    if (!strokes.length) return;
+    paintMap((index) => strokes[index].dataset.title, (index) => { location.href = strokes[index].dataset.post; });
+  })();
+
+  // The margin painting on a post has one stroke for each piece of the post (a paragraph, a
+  // list, a quotation, a code block, a figure, a table, a heading), and each paints in as its
+  // piece comes up into the window. The template can only estimate where a piece falls, so
+  // this measures where each one really is, as a share of the post's height, and again
+  // whenever that height changes (an image loads, the window is resized). It picks the same
+  // pieces as partials/paint.html; if the two counts differ, the estimate is left alone.
+  (() => {
+    const content = document.querySelector('.post-single .post-content');
+    const strokes = [...document.querySelectorAll('.paint-wide .stroke[data-kind]')];
+    if (!content || !strokes.length) return;
+    // An element that holds a piece, and what shows something without words.
+    const boxes = /^(P|DIV|FIGURE|BLOCKQUOTE|UL|OL|DL|TABLE|PRE|DETAILS|SECTION|ASIDE|ARTICLE|HEADER|FOOTER|NAV|FORM|FIELDSET|ADDRESS|MAIN|CENTER|H[1-6])$/;
+    const shown = 'img, iframe, video, audio, embed, object, canvas, picture, svg';
+    // Words the reader sees as prose: not a style's or a script's text, and not a caption.
+    const hasWords = (element) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (/\S/.test(node.data) && !node.parentElement.closest('style, script, noscript, template, figcaption, svg')) return true;
+      }
+      return false;
+    };
+    // The elements directly inside the post, up to the footnotes. One counts if it has words
+    // or shows a picture, and a figure always counts. An embedded gist is written in by its
+    // own script after the page is built, so the template never saw it. An embedded tweet
+    // is one piece throughout: its script puts the finished tweet in front of the quotation
+    // it was written as and takes the quotation away later, and while both are there only
+    // the quotation counts.
+    const pieces = () => {
+      const found = [];
+      for (const element of content.children) {
+        if (element.matches('.footnotes')) break;
+        if (element.matches('.gist')) continue;
+        if (element.matches('.twitter-tweet-rendered') && element.nextElementSibling?.matches('blockquote.twitter-tweet')) continue;
+        if (boxes.test(element.tagName)) {
+          if (element.tagName === 'FIGURE' || hasWords(element) || element.querySelector(shown)) found.push(element);
+        } else {
+          if (element.matches(shown)) found.push(element);
+          found.push(...element.querySelectorAll(shown));
+        }
+      }
+      return found;
+    };
+    let found = pieces();
+    if (found.length !== strokes.length) return;
+    const place = () => {
+      const box = content.getBoundingClientRect();
+      if (!box.height) return;
+      // An embed can swap its element for another once it loads.
+      const now = pieces();
+      if (now.length === strokes.length) found = now;
+      let end = 0;
+      const spans = found.map((element) => {
+        const rect = element.getBoundingClientRect();
+        // A piece that is not laid out (in a closed disclosure, a hidden tab) takes no room:
+        // its stroke goes on where the one before it ended.
+        if (!rect.width && !rect.height) return [end, end];
+        end = (rect.bottom - box.top) / box.height;
+        return [(rect.top - box.top) / box.height, end];
+      });
+      spans.forEach(([begin, finish], i) => {
+        const style = strokes[i].style;
+        style.setProperty('--p', begin.toFixed(4));
+        style.setProperty('--q', finish.toFixed(4));
+        // A stroke stays the current one until the next piece begins.
+        style.setProperty('--r', (i + 1 < spans.length ? spans[i + 1][0] : 1).toFixed(4));
+      });
+    };
+    place();
+    new ResizeObserver(place).observe(content);
+
+    // A stroke is named by what it is and its number among its kind, over the heading it comes
+    // under: "¶14", "figure 3", "code 2". A heading's stroke is named by the heading itself.
+    // The words are the key's own.
+    const kinds = { l: 'list', q: 'quotation', c: 'code', f: 'figure', t: 'table' };
+    const counted = {};
+    const numbers = strokes.map((stroke) => {
+      const kind = stroke.dataset.kind;
+      counted[kind] = (counted[kind] || 0) + 1;
+      return kind === 'p' ? `¶${counted[kind]}` : `${kinds[kind]} ${counted[kind]}`;
+    });
+    const heading = (index) => {
+      for (let i = index; i >= 0; i--) {
+        if (strokes[i].dataset.kind !== 'h') continue;
+        const copy = found[i].cloneNode(true);
+        copy.querySelectorAll('.anchor').forEach((anchor) => anchor.remove());
+        return copy.textContent.trim();
+      }
+      return '';
+    };
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    paintMap(
+      // A heading's name starts with its Markdown marker: ## for a second-level heading.
+      (index) => (strokes[index].dataset.kind === 'h' ? `${'#'.repeat(Number(found[index].tagName[1]))} ${heading(index)}` : [numbers[index], heading(index)]),
+      (index) => {
+        const target = found[index];
+        // A heading, or anything taller than the window, is brought to the top; the rest to
+        // the middle.
+        const top = strokes[index].dataset.kind === 'h' || target.getBoundingClientRect().height > innerHeight * 0.8;
+        target.scrollIntoView({ block: top ? 'start' : 'center', behavior: still.matches ? 'auto' : 'smooth' });
+      },
+    );
+  })();
 </script>

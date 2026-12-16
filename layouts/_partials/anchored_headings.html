@@ -1,6 +1,8 @@
-{{- /* Heading permalinks are real keyboard and screen-reader controls. */ -}}
+{{- /* Heading permalinks are real keyboard and screen-reader controls. Each is named by a shared
+       prefix plus its heading's own text (aria-labelledby), not by the URL slug. */ -}}
+<span id="wc-anchor-label" hidden>Link to section:</span>
 {{ . | replaceRE
     "(<h[1-6] id=\"([^\"]+)\".+)(</h[1-6]+>)"
-    "${1}<a class=\"anchor\" aria-label=\"Link to section: ${2}\" href=\"#${2}\">#</a>${3}"
+    "${1}<a class=\"anchor\" aria-labelledby=\"wc-anchor-label ${2}\" href=\"#${2}\"><span aria-hidden=\"true\">#</span></a>${3}"
     | safeHTML
 }}
