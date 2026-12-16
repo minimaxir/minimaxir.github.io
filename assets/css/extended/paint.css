@@ -32,9 +32,17 @@
   initial-value: 1;
 }
 
-/* --read as one stroke in the row along the top edge sees it: the same while the stroke is
-   changing, and held where it stops changing (below). Not inherited, for the same reason. */
-@property --reach {
+/* Whether a stroke in the margin is finished (1) or still the one being painted (0), where it
+   follows the scroll on its own. Not inherited, for the same reason. */
+@property --done {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* How far a stroke in the row along the top edge has come over its own stretch of the scroll,
+   from 0 to 1 (below). Not inherited, for the same reason. */
+@property --along {
   syntax: "<number>";
   inherits: false;
   initial-value: 1;
@@ -405,9 +413,11 @@ body { overflow-x: clip; }
     /* In the margin a stroke follows the reader on its own stretch of the same timeline: it
        fades in over its piece, from --p to --q, and turns from orange to its color just past
        --r, where the next piece begins. That is what --at and the color mix above work out
-       from --read. */
+       from --read. The color is mixed here from --done, not animated: Safari takes a var() in
+       keyframes once, and the stroke's color changes with the theme. */
     @media (min-width: 1240px) and (min-height: 640px) {
       .paint-wide .stroke {
+        color: color-mix(in srgb, var(--wc-orange) calc((1 - var(--done)) * 100%), var(--c));
         opacity: var(--in);
         animation: wc-in linear both, wc-done step-end both;
         animation-timeline: --wc-reading, --wc-reading;
@@ -500,11 +510,17 @@ body { overflow-x: clip; }
          begins, when the last of its orange is gone. Before that it holds at --p, and after it
          at --e, where the stroke looks as it would for any later place. The script in
          extend_footer.html works out --e from the row's width; without it the stroke follows
-         to the end of the post, which looks the same and costs more. */
+         to the end of the post, which looks the same and costs more.
+
+         The animation runs --along from 0 to 1 and --reach is worked out from it here, not
+         animated from --p to --e itself: Safari takes a var() in keyframes once, when the
+         animation starts, and the script moves --p after that, so a stroke not yet reached
+         held at the template's guess and showed a cell or two of orange. */
       body:not(.list) .paint-wide .stroke::before {
+        --reach: calc(var(--p) + var(--along) * (var(--e, 1) - var(--p)));
         --here: calc(var(--reach) * var(--room));
-        --now: calc(var(--here) - var(--from) + clamp(0, (var(--reach) - var(--p)) * 100000, 1) * var(--more));
-        animation: wc-reach linear both;
+        --now: calc(var(--here) - var(--from) + clamp(0, var(--along) * 100000, 1) * var(--more));
+        animation: wc-along linear both;
         animation-timeline: --wc-reading;
         animation-range: entry-crossing calc(var(--p) * 100%) entry-crossing calc(var(--e, 1) * 100%);
         content: var(--row) var(--row) var(--row) var(--row) var(--row) var(--row) var(--row) var(--row);
@@ -526,9 +542,9 @@ body { overflow-x: clip; }
   }
 }
 
-@keyframes wc-reach {
-  from { --reach: var(--p); }
-  to { --reach: var(--e, 1); }
+@keyframes wc-along {
+  from { --along: 0; }
+  to { --along: 1; }
 }
 
 @keyframes wc-in {
@@ -537,8 +553,8 @@ body { overflow-x: clip; }
 }
 
 @keyframes wc-done {
-  from { color: var(--wc-orange); }
-  to { color: var(--c); }
+  from { --done: 0; }
+  to { --done: 1; }
 }
 
 /* Decoration gives way wherever it could cost legibility or ink. */
